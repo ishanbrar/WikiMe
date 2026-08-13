@@ -1,5 +1,6 @@
 import { promises as fs } from "fs";
 import path from "path";
+import { revalidateTag, unstable_cache } from "next/cache";
 import type { ArticleListItem, SavedArticle } from "@/types/article";
 import { isVercelDeployment } from "@/lib/appUrl";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
@@ -19,6 +20,7 @@ function requirePersistentStorage(): void {
 }
 
 const DATA_DIR = path.join(process.cwd(), "data", "articles");
+const ARTICLES_CACHE_TAG = "articles";
 
 type ArticleRow = {
   id: string;
@@ -122,10 +124,26 @@ async function getArticleBySlugSupabase(
   return withHeadshotOnSaved(rowToSaved(data as ArticleRow));
 }
 
+const getCachedArticleBySlugSupabase = unstable_cache(
+  async (slug: string): Promise<SavedArticle | null> => {
+    return getArticleBySlugSupabase(slug);
+  },
+  ["article-by-slug"],
+  {
+    tags: [ARTICLES_CACHE_TAG],
+    revalidate: false,
+  },
+);
+
+function revalidateArticleCache(): void {
+  revalidateTag(ARTICLES_CACHE_TAG, { expire: 0 });
+}
+
 export async function saveArticleServer(article: SavedArticle): Promise<void> {
   requirePersistentStorage();
   if (isSupabaseConfigured()) {
     await saveArticleSupabase(article);
+    revalidateArticleCache();
     return;
   }
   await saveArticleFile(article);
@@ -196,31 +214,19 @@ export async function listPublicArticleSitemapEntriesServer(): Promise<
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from("articles")
-      .select("slug, article_json, intake, headshot_data_url, short_link, updated_at")
+      .select("slug, short_link, updated_at")
       .eq("is_public", true)
       .order("updated_at", { ascending: false })
       .range(0, 49999);
     if (error) throw new Error(error.message);
-    return (data ?? []).map((row) =>
-      publicSitemapEntryFromSaved(
-        rowToSaved({
-          id: "",
-          slug: row.slug as string,
-          article_json: row.article_json as SavedArticle["articleJson"],
-          mode: "realism",
-          intake: normalizeStoredIntake(row.intake as SavedArticle["intake"]),
-          headshot_data_url: (row.headshot_data_url as string | null) ?? null,
-          extracted_facts: null,
-          user_id: null,
-          creator_email: null,
-          is_public: true,
-          short_link: Boolean(row.short_link),
-          alternate_slug: null,
-          created_at: row.updated_at as string,
-          updated_at: row.updated_at as string,
-        }),
-      ),
-    );
+    return (data ?? []).map((row) => ({
+      slug: row.slug as string,
+      title: row.slug as string,
+      shortLink: Boolean(row.short_link),
+      updatedAt: row.updated_at as string,
+      url: buildArticlePageUrl(row.slug as string, Boolean(row.short_link)),
+      hasImage: false,
+    }));
   }
 
   if (isVercelDeployment()) return [];
@@ -259,6 +265,7 @@ export async function deleteArticleByIdServer(id: string): Promise<void> {
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!data) throw new Error("Article not found");
+    revalidateArticleCache();
     return;
   }
 
@@ -367,6 +374,7 @@ export async function renameArticleSlugByIdServer(
       })
       .eq("id", id);
     if (error) throw new Error(error.message);
+    revalidateArticleCache();
     return updated;
   }
 
@@ -387,6 +395,20 @@ export async function getArticleBySlugServer(
 ): Promise<SavedArticle | null> {
   if (isSupabaseConfigured()) {
     const saved = await getArticleBySlugSupabase(slug);
+    if (saved) return saved;
+  } else if (!isVercelDeployment()) {
+    const saved = await getArticleBySlugFile(slug);
+    if (saved) return saved;
+  }
+
+  return getExampleArticleBySlug(slug);
+}
+
+export async function getCachedArticleBySlugServer(
+  slug: string,
+): Promise<SavedArticle | null> {
+  if (isSupabaseConfigured()) {
+    const saved = await getCachedArticleBySlugSupabase(slug);
     if (saved) return saved;
   } else if (!isVercelDeployment()) {
     const saved = await getArticleBySlugFile(slug);

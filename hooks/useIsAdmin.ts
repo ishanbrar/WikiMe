@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createClient, isSupabaseBrowserConfigured } from "@/lib/supabase/client";
+import {
+  createClient,
+  hasSupabaseBrowserSession,
+  isSupabaseBrowserConfigured,
+} from "@/lib/supabase/client";
 
 export function useIsAdmin(): boolean {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseBrowserConfigured()) return;
+    if (!isSupabaseBrowserConfigured() || !hasSupabaseBrowserSession()) return;
 
     const supabase = createClient();
 

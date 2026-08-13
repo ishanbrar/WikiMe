@@ -4,18 +4,23 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase/client";
+import {
+  createClient,
+  hasSupabaseBrowserSession,
+  isSupabaseBrowserConfigured,
+} from "@/lib/supabase/client";
 
 export function AuthNav() {
   const router = useRouter();
   const supabaseEnabled = isSupabaseBrowserConfigured();
   const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(!supabaseEnabled);
+  const [ready, setReady] = useState(
+    () => !supabaseEnabled || !hasSupabaseBrowserSession(),
+  );
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    if (!supabaseEnabled) {
+    if (!supabaseEnabled || !hasSupabaseBrowserSession()) {
       return;
     }
 

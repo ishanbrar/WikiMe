@@ -15,3 +15,17 @@ export function isSupabaseBrowserConfigured(): boolean {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   );
 }
+
+export function hasSupabaseBrowserSession(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (document.cookie.split(";").some((c) => c.trim().startsWith("sb-") && c.includes("auth-token"))) {
+      return true;
+    }
+    return Object.keys(window.localStorage).some(
+      (key) => key.startsWith("sb-") && key.endsWith("-auth-token"),
+    );
+  } catch {
+    return false;
+  }
+}

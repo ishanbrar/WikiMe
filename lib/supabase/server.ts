@@ -1,6 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+function isSupabaseAuthCookie(name: string): boolean {
+  return name.startsWith("sb-") && name.includes("auth-token");
+}
+
 export async function createClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -30,6 +34,11 @@ export async function createClient() {
 
 export async function getAuthUser() {
   try {
+    const cookieStore = await cookies();
+    if (!cookieStore.getAll().some((cookie) => isSupabaseAuthCookie(cookie.name))) {
+      return null;
+    }
+
     const supabase = await createClient();
     const {
       data: { user },

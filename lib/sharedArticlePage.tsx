@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getArticleBySlugServer } from "@/lib/articleStore";
+import { getCachedArticleBySlugServer } from "@/lib/articleStore";
 import { getExampleArticleBySlug } from "@/lib/exampleArticle";
 import { getAppBaseUrl } from "@/lib/appUrl";
 import {
@@ -16,7 +16,7 @@ export async function sharedArticleMetadata(
   slug: string,
 ): Promise<Metadata> {
   const saved =
-    (await getArticleBySlugServer(slug)) ??
+    (await getCachedArticleBySlugServer(slug)) ??
     getExampleArticleBySlug(slug) ??
     null;
   if (!saved) {
@@ -37,7 +37,7 @@ export async function SharedArticlePageBody({
   slug: string;
   requireShortLink?: boolean;
 }) {
-  const saved = await getArticleBySlugServer(slug);
+  const saved = await getCachedArticleBySlugServer(slug);
 
   if (!saved || (requireShortLink && !saved.shortLink)) {
     return (

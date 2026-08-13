@@ -6,20 +6,25 @@ import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { MenuIcon } from "@/components/icons/ArticleToolbarIcons";
 import { IconButton } from "@/components/IconButton";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseBrowserConfigured } from "@/lib/supabase/client";
+import {
+  createClient,
+  hasSupabaseBrowserSession,
+  isSupabaseBrowserConfigured,
+} from "@/lib/supabase/client";
 
 export function SiteHeaderMenu() {
   const router = useRouter();
   const supabaseEnabled = isSupabaseBrowserConfigured();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(!supabaseEnabled);
+  const [ready, setReady] = useState(
+    () => !supabaseEnabled || !hasSupabaseBrowserSession(),
+  );
   const [isAdmin, setIsAdmin] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!supabaseEnabled) {
+    if (!supabaseEnabled || !hasSupabaseBrowserSession()) {
       return;
     }
 
