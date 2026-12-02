@@ -4,6 +4,7 @@ import { nanoid } from "nanoid";
 import { buildArticleUrl } from "@/lib/articlePaths";
 import { getAppBaseUrl } from "@/lib/appUrl";
 import { articleForViewer, canEditArticle } from "@/lib/articleAccess";
+import { createArticleClaimReceipt } from "@/lib/articleClaimReceipt";
 import {
   saveArticleServer,
   getArticleByIdServer,
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
       );
 
     const saved: SavedArticle = await prepareArticleForDb({
-      id: parsed.data.id ?? existing?.id ?? nanoid(),
+      id: existing?.id ?? parsed.data.id ?? nanoid(),
       slug,
       articleJson: parsed.data.articleJson,
       mode: parsed.data.mode,
@@ -91,13 +92,15 @@ export async function POST(req: Request) {
       updatedAt: now,
     });
 
-    await saveArticleServer(saved);
+    await saveArticleServer(saved, !existing);
+    const claimReceipt = !user && !existing ? createArticleClaimReceipt(saved) : null;
     return NextResponse.json({
       slug,
       id: saved.id,
       shortLink: saved.shortLink ?? false,
       url: buildArticleUrl(slug, saved.shortLink ?? false, getAppBaseUrl(req)),
-    });
+      ...(claimReceipt ? { claimReceipt } : {}),
+    }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Save failed";
     return NextResponse.json({ error: message }, { status: 500 });

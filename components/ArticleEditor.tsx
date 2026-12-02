@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import type {
   ArticleJson,
   AppearanceSettings,
@@ -17,6 +18,7 @@ import { MobileArticleActionBar } from "@/components/MobileArticleActionBar";
 import { saveArticleLocal } from "@/lib/storage";
 import { saveArticleToServer } from "@/lib/saveArticleClient";
 import { buildShareUrl } from "@/lib/share";
+import { articlePath } from "@/lib/articlePaths";
 import { CANONICAL_APP_URL } from "@/lib/appUrl";
 import { nanoid } from "nanoid";
 import {
@@ -522,6 +524,16 @@ export function ArticleEditor({
         canSaveToServer={canSaveToServer}
         saveMessage={saveMessage}
       />
+      {alternateSlug && !editingEnabled && (
+        <nav aria-label="Article editions" className="article-permalink no-print">
+          <Link
+            href={articlePath(encodeURIComponent(alternateSlug))}
+            className="article-permalink-url"
+          >
+            Read the {(articleMode ?? intake.mode) === "creative" ? "Realism" : "Creative"} edition
+          </Link>
+        </nav>
+      )}
 
       {showHeadshotPanel && (
         <div

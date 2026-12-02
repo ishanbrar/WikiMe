@@ -42,10 +42,8 @@ import {
 import { type ExtraPhotoUpload } from "@/lib/extraPhotoUpload";
 import { prepareUploadImages } from "@/lib/prepareUploadImages";
 import { saveArticleToServer } from "@/lib/saveArticleClient";
-import { recordPendingArticleClaims } from "@/lib/pendingClaim";
-import { hasSupabaseBrowserSession } from "@/lib/supabase/client";
 import { mapWithConcurrency } from "@/lib/parallelMap";
-import { nanoid } from "nanoid";
+import { customAlphabet, nanoid } from "nanoid";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { GenerationProgress } from "@/components/GenerationProgress";
 import {
@@ -58,7 +56,7 @@ import {
   type GenerationRunState,
 } from "@/lib/generationRun";
 import { runGenerationStep } from "@/lib/generationRunClient";
-import { fetchWithTimeout } from "@/lib/fetchTimeout";
+import { fetchWithTimeout, linkedAbortSignal } from "@/lib/fetchTimeout";
 import { isTransientHttpStatus, withTransientRetry } from "@/lib/transientRetry";
 import {
   mergeSmartParseIntoIntake,
@@ -71,6 +69,7 @@ import type { LinkExtractionStatus } from "@/lib/linkExtraction";
 const EXTRACT_CONCURRENCY = 3;
 const EXTRACT_FETCH_TIMEOUT_MS = 90_000;
 const GENERATE_FETCH_TIMEOUT_MS = 300_000;
+const newArticleSlug = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 12);
 
 type ClientLinkExtractionResult = {
   facts: ExtractedProfileFacts;
@@ -97,9 +96,7 @@ function GenerateFlow() {
   const [extraPhotos, setExtraPhotos] = useState<ExtraPhotoUpload[]>([]);
   const [facts, setFacts] = useState<ExtractedProfileFacts>(emptyExtractedFacts());
   const [busy, setBusy] = useState(false);
-  const [genPhase, setGenPhase] = useState<"extract" | "generate" | "save" | null>(
-    null,
-  );
+  const [saved, setSaved] = useState<ReturnType<typeof getSavedArticles>>([]);
   const [genDetail, setGenDetail] = useState("");
   const [genStartedAt, setGenStartedAt] = useState(0);
   const [error, setError] = useState("");
@@ -132,6 +129,10 @@ function GenerateFlow() {
   useEffect(() => {
     genRunRef.current = genRun;
   }, [genRun]);
+
+  useEffect(() => {
+    queueMicrotask(() => setSaved(getSavedArticles()));
+  }, []);
 
   useEffect(() => {
     const draft = loadDraft<{
@@ -308,7 +309,6 @@ function GenerateFlow() {
   const dismissGeneration = () => {
     setGenerationRun(null);
     setPreviewArticle(null);
-    setGenPhase(null);
     setGenDetail("");
     setBusy(false);
     setError("");
@@ -380,11 +380,9 @@ function GenerateFlow() {
     }
     if (!managed) {
       setBusy(true);
-      setGenPhase("extract");
       setGenStartedAt(Date.now());
       setGenDetail(`Reading ${shots.length} screenshot(s)…`);
     } else {
-      setGenPhase("extract");
       setGenDetail(`Reading ${shots.length} screenshot(s)…`);
     }
     setError("");
@@ -410,7 +408,6 @@ function GenerateFlow() {
     } finally {
       if (!managed) {
         setBusy(false);
-        setGenPhase(null);
         setGenDetail("");
       }
     }
@@ -626,10 +623,10 @@ function GenerateFlow() {
         );
       };
 
-      const postGenerate = (images: typeof prepared, mode: ArticleMode) => {
+      const postGenerate = (images: typeof prepared, mode: ArticleMode, requestSignal: AbortSignal) => {
         const headers = new Headers(adminTestHeaders(isAdmin));
         headers.set("Accept", "text/event-stream");
-        return fetchWithTimeout(
+        return fetch(
           "/api/generate-article?stream=1",
           {
             method: "POST",
@@ -645,9 +642,8 @@ function GenerateFlow() {
                 caption: p.caption?.trim() || undefined,
               })),
             }),
-            signal,
+            signal: requestSignal,
           },
-          GENERATE_FETCH_TIMEOUT_MS,
         );
       };
 
@@ -787,9 +783,10 @@ function GenerateFlow() {
         const started = Date.now();
         return withTransientRetry(
           async () => {
+            const request = linkedAbortSignal(GENERATE_FETCH_TIMEOUT_MS, signal);
             try {
               updateRunDetail(stepId, `${generateLabel(mode)} Contacting AI…`);
-              const res = await postGenerate(images, mode);
+              const res = await postGenerate(images, mode, request.signal);
               if (res.status === 413) return { ok: false as const, res, mode };
               if (isTransientHttpStatus(res.status)) {
                 await res.text().catch(() => "");
@@ -800,8 +797,14 @@ function GenerateFlow() {
               updateRunDetail(stepId, `${generateLabel(mode)} Completed in ${seconds}s`);
               return { ok: true as const, data, res, mode };
             } catch (e) {
+              if (signal.aborted) throw signal.reason;
               const phase = mode === "realism" ? "Realism article" : "Creative article";
-              throw new Error(`${phase}: ${formatGenerationError(e)}`);
+              const message = request.signal.aborted
+                ? "The generation request timed out. Try again with a shorter article or fewer images."
+                : formatGenerationError(e);
+              throw new Error(`${phase}: ${message}`);
+            } finally {
+              request.clear();
             }
           },
           { maxAttempts: 4, baseDelayMs: 900, label: `generate-${mode}` },
@@ -916,8 +919,8 @@ function GenerateFlow() {
         );
       }
 
-      const realismSlug = nanoid(10);
-      const creativeSlug = generateCreativeVersion ? nanoid(10) : "";
+      const realismSlug = newArticleSlug();
+      const creativeSlug = generateCreativeVersion ? newArticleSlug() : "";
       const realismId = nanoid();
       const creativeId = generateCreativeVersion ? nanoid() : "";
       const primaryMode: ArticleMode = generateCreativeVersion ? intakeFinal.mode : "realism";
@@ -1052,21 +1055,13 @@ function GenerateFlow() {
         );
       }
 
-      const [realismResult, creativeResult] = await Promise.all([
-        realismSavePromise,
-        creativeSavePromise,
-      ]);
-      const saved =
-        primaryMode === "creative" && creativeResult ? creativeResult : realismResult;
-
-      if (!hasSupabaseBrowserSession()) {
-        recordPendingArticleClaims([
-          { id: realismSave.id, slug: realismResult.slug },
-          ...(creativeSave && creativeResult
-            ? [{ id: creativeSave.id, slug: creativeResult.slug }]
-            : []),
-        ]);
-      }
+      const handleSaveFailure = () => {
+        console.warn("[WikiMe] An article could not be saved. The generated draft is still available.");
+        return null;
+      };
+      const realismResult = realismSavePromise.catch(handleSaveFailure);
+      const creativeResult = creativeSavePromise.catch(handleSaveFailure);
+      const saved = await (primaryMode === "creative" ? creativeResult : realismResult);
 
       if (signal.aborted) return;
 
@@ -1077,19 +1072,19 @@ function GenerateFlow() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             mode: intakeFinal.mode,
-            success: true,
+            success: Boolean(saved),
             logs: finalRun.logs,
             steps: finalRun.steps,
             metrics: {
               imageReport,
-              slug: saved.slug,
+              slug: saved?.slug,
             },
           }),
         });
       }
       genRunRef.current = null;
       setGenerationRun(null);
-      router.push(`/article?slug=${saved.slug}`);
+      router.push(saved ? `/article?slug=${saved.slug}` : "/article");
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
       adminFailed = true;
@@ -1121,14 +1116,12 @@ function GenerateFlow() {
       abortRef.current = null;
       setBusy(false);
       if (!adminFailed) {
-        setGenPhase(null);
         setGenDetail("");
         setGenerationRun(null);
       }
     }
   };
 
-  const saved = getSavedArticles();
   const hasUploads =
     headshot.length > 0 || screenshots.length > 0 || extraPhotos.length > 0;
 

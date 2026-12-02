@@ -3,6 +3,7 @@ import { adminTestHeaders, apiErrorMessage, type ApiErrorBody } from "@/lib/admi
 import { formatUnknownError } from "@/lib/formatError";
 import { fetchWithTimeout } from "@/lib/fetchTimeout";
 import { buildArticleUrl } from "@/lib/articlePaths";
+import { recordPendingArticleClaims } from "@/lib/pendingClaim";
 import { isTransientHttpStatus, withTransientRetry } from "@/lib/transientRetry";
 import type { SavedArticle } from "@/types/article";
 
@@ -41,6 +42,8 @@ export async function saveArticleToServer(
         const data = await parseJsonResponse<
           ApiErrorBody & {
             slug?: string;
+            id?: string;
+            claimReceipt?: string;
             url?: string;
             shortLink?: boolean;
           }
@@ -49,6 +52,9 @@ export async function saveArticleToServer(
           return { ok: false, error: apiErrorMessage(data, res) };
         }
         const slug = data.slug!;
+        if (data.id && data.claimReceipt) {
+          recordPendingArticleClaims([{ id: data.id, slug, receipt: data.claimReceipt }]);
+        }
         const shortLink = data.shortLink ?? false;
         const url = data.url ?? buildArticleUrl(slug, shortLink);
         return { ok: true, slug, url, shortLink };

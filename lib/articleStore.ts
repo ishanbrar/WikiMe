@@ -81,10 +81,13 @@ async function ensureDir(): Promise<void> {
   await fs.mkdir(DATA_DIR, { recursive: true });
 }
 
-async function saveArticleFile(article: SavedArticle): Promise<void> {
+async function saveArticleFile(article: SavedArticle, createOnly: boolean): Promise<void> {
   await ensureDir();
   const file = path.join(DATA_DIR, `${article.slug}.json`);
-  await fs.writeFile(file, JSON.stringify(article, null, 2), "utf-8");
+  await fs.writeFile(file, JSON.stringify(article, null, 2), {
+    encoding: "utf-8",
+    flag: createOnly ? "wx" : "w",
+  });
 }
 
 async function getArticleBySlugFile(slug: string): Promise<SavedArticle | null> {
@@ -101,12 +104,13 @@ async function getArticleBySlugFile(slug: string): Promise<SavedArticle | null> 
   }
 }
 
-async function saveArticleSupabase(article: SavedArticle): Promise<void> {
+async function saveArticleSupabase(article: SavedArticle, createOnly: boolean): Promise<void> {
   const supabase = getSupabaseAdmin();
   const row = savedToRow(article);
-  const { error } = await supabase.from("articles").upsert(row, {
-    onConflict: "slug",
-  });
+  const table = supabase.from("articles");
+  const { error } = await (createOnly
+    ? table.insert(row)
+    : table.upsert(row, { onConflict: "slug" }));
   if (error) throw new Error(error.message);
 }
 
@@ -139,14 +143,31 @@ function revalidateArticleCache(): void {
   revalidateTag(ARTICLES_CACHE_TAG, { expire: 0 });
 }
 
-export async function saveArticleServer(article: SavedArticle): Promise<void> {
+export async function saveArticleServer(article: SavedArticle, createOnly = false): Promise<void> {
   requirePersistentStorage();
   if (isSupabaseConfigured()) {
-    await saveArticleSupabase(article);
+    await saveArticleSupabase(article, createOnly);
     revalidateArticleCache();
     return;
   }
-  await saveArticleFile(article);
+  await saveArticleFile(article, createOnly);
+}
+
+export async function claimGuestArticleServer(
+  article: Pick<SavedArticle, "id" | "slug">,
+  user: { id: string; email?: string },
+): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin().from("articles")
+    .update({ user_id: user.id, creator_email: user.email ?? null })
+    .eq("id", article.id)
+    .eq("slug", article.slug)
+    .is("user_id", null)
+    .is("creator_email", null)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) revalidateArticleCache();
+  return Boolean(data);
 }
 
 export async function listArticlesByUserServer(
@@ -379,7 +400,7 @@ export async function renameArticleSlugByIdServer(
   }
 
   const oldFile = path.join(DATA_DIR, `${article.slug}.json`);
-  await saveArticleFile(updated);
+  await saveArticleFile(updated, false);
   if (article.slug !== nextSlug) {
     try {
       await fs.unlink(oldFile);

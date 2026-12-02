@@ -84,30 +84,25 @@ async function executeGeneration(
   );
 
   const t0 = Date.now();
-  const article = await withTransientRetry(
-    () =>
-      Promise.race([
-        generateArticle(
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const article = await Promise.race([
+    withTransientRetry(
+      () => generateArticle(
           intake,
           factsEnriched,
           headshotDataUrl ?? "",
           supplementalPhotos,
           onProgress,
-        ),
-        new Promise<never>((_, reject) => {
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  "Article generation timed out on the server. Try a shorter article length or fewer images.",
-                ),
-              ),
-            285_000,
-          );
-        }),
-      ]),
-    { maxAttempts: 2, baseDelayMs: 2000, label: "generateArticleRoute" },
-  );
+      ),
+      { maxAttempts: 2, baseDelayMs: 2000, label: "generateArticleRoute" },
+    ),
+    new Promise<never>((_, reject) => {
+      deadline = setTimeout(
+        () => reject(new Error("Article generation timed out on the server. Try a shorter article length or fewer images.")),
+        285_000,
+      );
+    }),
+  ]).finally(() => clearTimeout(deadline));
   log.push(`generateArticle() finished in ${Date.now() - t0}ms`);
   log.push(`articleWordCount=${articleWordCount(article)}`);
   log.push(`summaryLeadParagraphs=${article.summaryLead.length}`);
@@ -259,7 +254,6 @@ export async function POST(req: Request) {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
       "X-Accel-Buffering": "no",
     },
   });

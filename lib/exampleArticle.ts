@@ -73,6 +73,7 @@ export function getExampleArticleCreative(): SavedArticle {
   return {
     id: "example-creative",
     slug: EXAMPLE_CREATIVE_SLUG,
+    alternateSlug: EXAMPLE_REALISM_SLUG,
     mode: "creative",
     createdAt: "2026-01-15T12:00:00.000Z",
     updatedAt: "2026-01-15T12:00:00.000Z",
@@ -207,6 +208,7 @@ export function getExampleArticleRealism(): SavedArticle {
   return {
     id: "example-realism",
     slug: EXAMPLE_REALISM_SLUG,
+    alternateSlug: EXAMPLE_CREATIVE_SLUG,
     mode: "realism",
     createdAt: "2026-01-15T12:00:00.000Z",
     updatedAt: "2026-01-15T12:00:00.000Z",

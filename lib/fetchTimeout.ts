@@ -18,7 +18,10 @@ export function linkedAbortSignal(
 
   return {
     signal: controller.signal,
-    clear: () => clearTimeout(timeoutId),
+    clear: () => {
+      clearTimeout(timeoutId);
+      external?.removeEventListener("abort", onExternalAbort);
+    },
   };
 }
 

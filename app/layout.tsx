@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PendingClaimSync } from "@/components/PendingClaimSync";
 import { isAdminUser } from "@/lib/admin";
 import { CANONICAL_APP_URL } from "@/lib/appUrl";
 import { getAuthUser } from "@/lib/supabase/server";
@@ -83,6 +84,7 @@ export default async function RootLayout({
       className={`${newsreader.variable} ${plusJakarta.variable} ${wikiTitleFont.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
+        {initialUser ? <PendingClaimSync key={initialUser.id} /> : null}
         <SiteHeader
           initialUser={initialUser}
           initialIsAdmin={initialIsAdmin}

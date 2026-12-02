@@ -3,7 +3,7 @@ import { sanitizeNextPath } from "@/lib/authRedirect";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
   const code = searchParams.get("code");
   const next = sanitizeNextPath(searchParams.get("next"), "/account");
 
@@ -11,11 +11,12 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (error) {
-      return NextResponse.redirect(
-        `${origin}/login?error=auth_callback_failed&next=${encodeURIComponent(next)}`,
-      );
+      return new NextResponse(null, {
+        status: 307,
+        headers: { Location: `/login?error=auth_callback_failed&next=${encodeURIComponent(next)}` },
+      });
     }
   }
 
-  return NextResponse.redirect(`${origin}${next}`);
+  return new NextResponse(null, { status: 307, headers: { Location: next } });
 }

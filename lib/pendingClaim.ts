@@ -1,9 +1,12 @@
 export type PendingClaimItem = {
   id: string;
   slug: string;
+  receipt: string;
 };
 
 const PENDING_CLAIM_KEY = "wikime_pending_claim";
+export const ARTICLE_CLAIMED_EVENT = "wikime:articles-claimed";
+export const ARTICLE_CLAIM_PENDING_EVENT = "wikime:article-claim-pending";
 
 export function recordPendingArticleClaims(items: PendingClaimItem[]): void {
   if (typeof window === "undefined") return;
@@ -19,6 +22,7 @@ export function recordPendingArticleClaims(items: PendingClaimItem[]): void {
       PENDING_CLAIM_KEY,
       JSON.stringify(Array.from(bySlug.values()).slice(-6)),
     );
+    window.dispatchEvent(new Event(ARTICLE_CLAIM_PENDING_EVENT));
   } catch {
     /* ignore storage quota errors */
   }
@@ -35,19 +39,12 @@ export function readPendingArticleClaims(): PendingClaimItem[] {
       (item): item is PendingClaimItem =>
         Boolean(item) &&
         typeof (item as PendingClaimItem).id === "string" &&
-        typeof (item as PendingClaimItem).slug === "string",
+        typeof (item as PendingClaimItem).slug === "string" &&
+        typeof (item as PendingClaimItem).receipt === "string" &&
+        /^[a-f0-9]{64}$/.test((item as PendingClaimItem).receipt),
     );
   } catch {
     return [];
-  }
-}
-
-export function clearPendingArticleClaims(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(PENDING_CLAIM_KEY);
-  } catch {
-    /* ignore */
   }
 }
 
@@ -62,7 +59,9 @@ export async function syncPendingArticleClaims(): Promise<number> {
     });
     if (!res.ok) return 0;
     const data = (await res.json()) as { claimed?: number };
-    clearPendingArticleClaims();
+    const sent = new Set(items.map(({ receipt }) => receipt));
+    const remaining = readPendingArticleClaims().filter(({ receipt }) => !sent.has(receipt));
+    window.localStorage.setItem(PENDING_CLAIM_KEY, JSON.stringify(remaining));
     return data.claimed ?? 0;
   } catch {
     return 0;

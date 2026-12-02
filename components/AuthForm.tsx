@@ -12,7 +12,6 @@ import {
   sanitizeNextPath,
   type OAuthProviderId,
 } from "@/lib/authRedirect";
-import { syncPendingArticleClaims } from "@/lib/pendingClaim";
 import { LoadingButton } from "@/components/LoadingButton";
 
 type Mode = "login" | "signup";
@@ -213,7 +212,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
         if (signUpError) throw signUpError;
 
         if (data.session) {
-          await syncPendingArticleClaims();
           router.push(nextPath);
           router.refresh();
           return;
@@ -232,7 +230,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
         password,
       });
       if (signInError) throw signInError;
-      await syncPendingArticleClaims();
       router.push(nextPath);
       router.refresh();
     } catch (err) {

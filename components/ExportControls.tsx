@@ -32,6 +32,7 @@ export function ExportControls({
 }) {
   const [status, setStatus] = useState("");
   const [shareUrl, setShareUrl] = useState("");
+  const [showShareUrl, setShowShareUrl] = useState(false);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -97,35 +98,36 @@ export function ExportControls({
     setOpen(false);
   };
 
+  const copyShareLink = async (url: string, successMessage: string) => {
+    setShareUrl(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      hapticSuccess();
+      setStatus(successMessage);
+      setShowShareUrl(false);
+    } catch {
+      setStatus("Select the share link to copy it manually.");
+      setShowShareUrl(true);
+    }
+    setOpen(false);
+  };
+
   const copyShare = async () => {
     if (!saveBeforeShare && saved?.slug) {
       const url = buildShareUrl(saved.slug, saved.shortLink ?? false);
-      setShareUrl(url);
-      await navigator.clipboard.writeText(url);
-      hapticSuccess();
-      setStatus("Share link copied.");
-      setOpen(false);
-      return;
+      return copyShareLink(url, "Share link copied.");
     }
 
     const slug = await onSave();
     if (slug) {
       const url = buildShareUrl(slug, saved?.shortLink ?? false);
-      setShareUrl(url);
-      await navigator.clipboard.writeText(url);
-      hapticSuccess();
-      setStatus("Share link copied.");
-      setOpen(false);
-      return;
+      return copyShareLink(url, "Share link copied.");
     }
     if (saved) {
       const encoded = encodeArticleForUrl(saved);
       if (encoded) {
         const url = buildEncodedShareUrl(encoded);
-        setShareUrl(url);
-        await navigator.clipboard.writeText(url);
-        hapticSuccess();
-        setStatus("Encoded share link copied (no server save).");
+        return copyShareLink(url, "Encoded share link copied (no server save).");
       } else {
         hapticError();
         setStatus("Article too large for URL sharing. Save locally instead.");
@@ -179,11 +181,13 @@ export function ExportControls({
           </div>
         )}
       </div>
-      {!inline && status && (
-        <p className="text-sm text-gray-600 mt-2">{status}</p>
+      {status && (
+        <p role="status" className={inline && !showShareUrl ? "sr-only" : "text-sm text-gray-600 mt-2"}>
+          {status}
+        </p>
       )}
-      {!inline && shareUrl && (
-        <p className="text-xs text-gray-500 mt-1 break-all">{shareUrl}</p>
+      {shareUrl && (!inline || showShareUrl) && (
+        <p className="text-xs text-gray-500 mt-1 break-all select-all">{shareUrl}</p>
       )}
     </div>
   );

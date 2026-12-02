@@ -9,6 +9,7 @@ import type { LinkExtractionStatus } from "@/lib/linkExtraction";
 import { getArticleById } from "@/lib/storage";
 import { emptyExtractedFacts } from "@/lib/extractProfileFacts";
 import { applyHeadshotToArticle } from "@/lib/headshotForArticle";
+import { ARTICLE_CLAIMED_EVENT } from "@/lib/pendingClaim";
 
 function ArticleView() {
   const searchParams = useSearchParams();
@@ -117,8 +118,11 @@ function ArticleView() {
     }
 
     void load();
+    const onArticlesClaimed = () => void load();
+    window.addEventListener(ARTICLE_CLAIMED_EVENT, onArticlesClaimed);
     return () => {
       cancelled = true;
+      window.removeEventListener(ARTICLE_CLAIMED_EVENT, onArticlesClaimed);
     };
   }, [id, slug]);
 
