@@ -171,6 +171,8 @@ export function normalizeInfobox(
     caption: str(inf.caption, ""),
     titles: strArr(inf.titles),
     born,
+    nationality: str(inf.nationality, ""),
+    height: str(inf.height, ""),
     died: str(inf.died, intake.deathDate.trim()),
     hometown,
     currentLocation,

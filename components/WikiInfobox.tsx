@@ -169,6 +169,8 @@ export function WikiInfobox({
           </td>
         </tr>
         {row("Born", infobox.born)}
+        {row("Nationality", infobox.nationality ?? "")}
+        {row("Height", infobox.height ?? "")}
         {row("Died", infobox.died)}
         {showHometown ? row("Hometown", hometownDisplay) : null}
         {row("Current location", infobox.currentLocation)}

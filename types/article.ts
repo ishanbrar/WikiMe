@@ -65,6 +65,8 @@ export interface ArticleInfobox {
   /** Honorifics / epithets under the name (Wikipedia style) */
   titles?: string[];
   born: string;
+  nationality?: string;
+  height?: string;
   /** Death date and place; empty if living */
   died?: string;
   hometown: string;
