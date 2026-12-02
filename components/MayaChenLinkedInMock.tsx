@@ -2,34 +2,32 @@ import Image from "next/image";
 
 const HEADSHOT = "/examples/maya-chen-headshot.jpg";
 
-/** Stylized LinkedIn profile mock for the homepage demo (not a real screenshot). */
+/** Stylized LinkedIn profile sample for the homepage demo. */
 export function MayaChenLinkedInMock() {
   return (
-    <div className="linkedin-mock" aria-label="Example LinkedIn profile (illustration)">
+    <div className="linkedin-mock" aria-label="Example LinkedIn profile">
       <div className="linkedin-mock-chrome">
-        <span className="linkedin-mock-dots" aria-hidden>
-          <i />
-          <i />
-          <i />
-        </span>
         <span className="linkedin-mock-url">linkedin.com/in/maya-chen</span>
       </div>
-      <div className="linkedin-mock-banner" />
       <div className="linkedin-mock-body">
-        <div className="linkedin-mock-avatar-wrap">
-          <Image
-            src={HEADSHOT}
-            alt=""
-            width={88}
-            height={88}
-            className="linkedin-mock-avatar"
-          />
+        <div className="linkedin-mock-top">
+          <div className="linkedin-mock-avatar-wrap">
+            <Image
+              src={HEADSHOT}
+              alt=""
+              width={56}
+              height={56}
+              className="linkedin-mock-avatar"
+            />
+          </div>
+          <div>
+            <h3 className="linkedin-mock-name">Maya Chen</h3>
+            <p className="linkedin-mock-headline">
+              CEO at Lumen Labs, developer tools, Stanford CS
+            </p>
+            <p className="linkedin-mock-meta">San Francisco Bay Area</p>
+          </div>
         </div>
-        <h3 className="linkedin-mock-name">Maya Chen</h3>
-        <p className="linkedin-mock-headline">
-          CEO at Lumen Labs · Building developer tools · Stanford CS
-        </p>
-        <p className="linkedin-mock-meta">San Francisco Bay Area · 500+ connections</p>
         <div className="linkedin-mock-section">
           <h4>About</h4>
           <p>
@@ -41,19 +39,17 @@ export function MayaChenLinkedInMock() {
           <h4>Experience</h4>
           <ul>
             <li>
-              <strong>Lumen Labs</strong> — CEO · 2019–present
+              <strong>Lumen Labs</strong> — CEO (2019–present)
             </li>
             <li>
-              <strong>OpenGrid</strong> — Co-creator · Stanford
+              <strong>OpenGrid</strong> — Co-creator, Stanford
             </li>
           </ul>
         </div>
         <div className="linkedin-mock-section">
           <h4>Education</h4>
           <p>
-            <strong>Stanford University</strong>
-            <br />
-            B.S. Computer Science
+            <strong>Stanford University</strong> — B.S. Computer Science
           </p>
         </div>
       </div>

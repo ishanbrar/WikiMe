@@ -1,14 +1,20 @@
 import { NextResponse } from "next/server";
+import { sanitizeNextPath } from "@/lib/authRedirect";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/account";
+  const next = sanitizeNextPath(searchParams.get("next"), "/account");
 
   if (code) {
     const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) {
+      return NextResponse.redirect(
+        `${origin}/login?error=auth_callback_failed&next=${encodeURIComponent(next)}`,
+      );
+    }
   }
 
   return NextResponse.redirect(`${origin}${next}`);

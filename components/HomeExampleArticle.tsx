@@ -13,43 +13,21 @@ import {
 import { useIsMobile } from "@/hooks/useIsMobile";
 import type { ArticleMode } from "@/types/article";
 
-const EXTRACTED_FIELDS: Record<
-  ArticleMode,
-  { label: string; value: string }[]
-> = {
-  realism: [
-    { label: "Full name", value: "Maya Chen" },
-    { label: "Location", value: "San Francisco, California" },
-    { label: "Education", value: "Stanford University (B.S. Computer Science)" },
-    { label: "Occupation", value: "Software engineer and founder" },
-    { label: "Achievements", value: "Forbes 30 Under 30 (Technology)" },
-  ],
-  creative: [
-    { label: "Full name", value: "Maya Chen" },
-    { label: "Location", value: "San Francisco, California" },
-    { label: "Known for", value: "OpenGrid, Lumen Labs, Telemetry Schism" },
-    { label: "Epithet", value: "The Silicon Archmage" },
-    { label: "Controversies", value: "Patagonia keynote, disputed TED talk" },
-  ],
-};
-
 const COPY: Record<
   ArticleMode,
-  { eyebrow: string; title: string; desc: string; screenshotCaption: string; demoLabel: string }
+  { title: string; desc: string; screenshotCaption: string; demoLabel: string }
 > = {
   realism: {
-    eyebrow: "Realism mode example",
-    title: "Maya Chen — grounded Wikipedia biography",
-    desc: "Realism Mode sticks to your facts and screenshots. Same Maya Chen subject, written in a neutral, citation-minded encyclopedic voice.",
-    screenshotCaption: "Realism Mode · Tap to read the full article",
-    demoLabel: "Realism Mode article",
+    title: "From source profile to Realism biography",
+    desc: "Facts are extracted from screenshots and pasted links, then written in neutral, third-person Wikipedia prose without invented milestones.",
+    screenshotCaption: "Open full Realism article",
+    demoLabel: "Generated Realism article",
   },
   creative: {
-    eyebrow: "Creative mode example",
-    title: "Maya Chen — legendary, controversy-laden biography",
-    desc: "Creative Mode turns the same facts into mythic prose — feuds, attributed quotes, subplots, and an infobox that reads like folklore in a trench coat.",
-    screenshotCaption: "Creative Mode · Tap to read the full article",
-    demoLabel: "Creative Mode article",
+    title: "From source profile to Creative biography",
+    desc: "The same profile inputs become a serialized lore entry with attributed quotes, subplots, and an expanded infobox.",
+    screenshotCaption: "Open full Creative article",
+    demoLabel: "Generated Creative article",
   },
 };
 
@@ -59,7 +37,6 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
   const copy = COPY[mode];
   const slug = getExampleArticleSlug(mode);
   const shot = mode === "creative" ? EXAMPLE_SCREENSHOT : EXAMPLE_SCREENSHOT_REALISM;
-  const extractedFields = EXTRACTED_FIELDS[mode];
 
   const screenshotBlock = (
     <Link href={`/a/${slug}`} className="home-example-screenshot-link">
@@ -72,7 +49,7 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
         priority={mode === "realism"}
         placeholder="blur"
         blurDataURL={MAYA_SCREENSHOT_BLUR}
-        sizes="(max-width: 640px) 100vw, 360px"
+        sizes="(max-width: 640px) 100vw, 600px"
       />
       <span className="home-example-screenshot-caption">{copy.screenshotCaption}</span>
     </Link>
@@ -83,14 +60,11 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
       {isMobile ? (
         <>
           <div className="home-example-header">
-            <div>
-              <p className="home-example-eyebrow">{copy.eyebrow}</p>
-              <h2 id="home-example-heading" className="home-example-title">
-                {copy.title}
-              </h2>
-            </div>
+            <h2 id="home-example-heading" className="home-example-title">
+              {copy.title}
+            </h2>
             <Link href={`/a/${slug}`} className="home-example-cta">
-              Read full article →
+              Read full article
             </Link>
           </div>
 
@@ -102,21 +76,13 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
             aria-expanded={howOpen}
             onClick={() => setHowOpen((v) => !v)}
           >
-            How it works
+            Inspect source profile
             <span aria-hidden>{howOpen ? "−" : "+"}</span>
           </button>
           {howOpen && (
             <div className="home-example-accordion-panel">
-              <p className="home-example-desc">{copy.desc}</p>
+              <p className="home-example-desc mb-3">{copy.desc}</p>
               <MayaChenLinkedInMock />
-              <ul className="home-example-extracted home-example-extracted--compact">
-                {extractedFields.slice(0, 4).map((f) => (
-                  <li key={f.label}>
-                    <span className="home-example-extracted-label">{f.label}</span>
-                    <span className="home-example-extracted-value">{f.value}</span>
-                  </li>
-                ))}
-              </ul>
             </div>
           )}
         </>
@@ -124,43 +90,23 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
         <>
           <div className="home-example-header">
             <div>
-              <p className="home-example-eyebrow">{copy.eyebrow}</p>
               <h2 id="home-example-heading" className="home-example-title">
                 {copy.title}
               </h2>
               <p className="home-example-desc">{copy.desc}</p>
             </div>
             <Link href={`/a/${slug}`} className="home-example-cta">
-              Read full article →
+              Read full article
             </Link>
           </div>
 
-          <div className="home-example-demo">
+          <div className="home-example-split">
             <div className="home-example-demo-col">
-              <p className="home-example-demo-label">1 · Profile screenshot</p>
+              <p className="home-example-demo-label">Source input</p>
               <MayaChenLinkedInMock />
             </div>
-            <div className="home-example-demo-arrow" aria-hidden>
-              <span className="home-example-demo-arrow-icon">→</span>
-              <span className="home-example-demo-arrow-text">AI extracts</span>
-            </div>
             <div className="home-example-demo-col">
-              <p className="home-example-demo-label">2 · Extracted facts</p>
-              <ul className="home-example-extracted">
-                {extractedFields.map((f) => (
-                  <li key={f.label}>
-                    <span className="home-example-extracted-label">{f.label}</span>
-                    <span className="home-example-extracted-value">{f.value}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="home-example-demo-arrow" aria-hidden>
-              <span className="home-example-demo-arrow-icon">→</span>
-              <span className="home-example-demo-arrow-text">Generates</span>
-            </div>
-            <div className="home-example-demo-col home-example-screenshot-col">
-              <p className="home-example-demo-label">3 · {copy.demoLabel}</p>
+              <p className="home-example-demo-label">{copy.demoLabel}</p>
               {screenshotBlock}
             </div>
           </div>

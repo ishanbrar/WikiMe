@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountArticleList } from "@/components/AccountArticleList";
+import { PendingClaimSync } from "@/components/PendingClaimSync";
 import { getAppBaseUrl } from "@/lib/appUrl";
 import { listArticlesByUserServer } from "@/lib/articleStore";
 import { getAuthUser } from "@/lib/supabase/server";
@@ -27,6 +28,7 @@ export default async function AccountPage() {
 
   return (
     <main className="account-page">
+      <PendingClaimSync />
       <header className="account-header">
         <h1>My articles</h1>
         <p className="account-email">{user.email}</p>

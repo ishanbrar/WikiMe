@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type {
   ArticleJson,
   AppearanceSettings,
@@ -17,6 +17,7 @@ import { MobileArticleActionBar } from "@/components/MobileArticleActionBar";
 import { saveArticleLocal } from "@/lib/storage";
 import { saveArticleToServer } from "@/lib/saveArticleClient";
 import { buildShareUrl } from "@/lib/share";
+import { CANONICAL_APP_URL } from "@/lib/appUrl";
 import { nanoid } from "nanoid";
 import {
   applyHeadshotToArticle,
@@ -95,10 +96,17 @@ export function ArticleEditor({
   const [generatedSlug, setGeneratedSlug] = useState(() => slug?.trim() || "");
   const [shareSlug, setShareSlug] = useState(() => slug?.trim() || "");
   const [shareShortLink, setShareShortLink] = useState(initialShortLink);
-  const [shareUrl, setShareUrl] = useState(() =>
-    slug ? buildShareUrl(slug, initialShortLink) : "",
-  );
+  const [savedShareUrl, setSavedShareUrl] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
+
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => CANONICAL_APP_URL,
+  );
+  const shareUrl =
+    savedShareUrl ||
+    (shareSlug ? buildShareUrl(shareSlug, shareShortLink, origin) : "");
 
   const slugForSave = () => {
     const known = shareSlug.trim() || slug?.trim() || generatedSlug;
@@ -223,7 +231,7 @@ export function ArticleEditor({
     if (result.ok) {
       setShareSlug(result.slug);
       setShareShortLink(result.shortLink);
-      setShareUrl(result.url);
+      setSavedShareUrl(result.url);
       const persisted = persistLocal({
         slug: result.slug,
         shortLink: result.shortLink,

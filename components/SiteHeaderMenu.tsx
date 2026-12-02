@@ -2,62 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
 import { MenuIcon } from "@/components/icons/ArticleToolbarIcons";
 import { IconButton } from "@/components/IconButton";
-import {
-  createClient,
-  hasSupabaseBrowserSession,
-  isSupabaseBrowserConfigured,
-} from "@/lib/supabase/client";
+import { useHeaderAuth, type HeaderAuthUser } from "@/hooks/useHeaderAuth";
 
-export function SiteHeaderMenu() {
-  const router = useRouter();
-  const supabaseEnabled = isSupabaseBrowserConfigured();
-  const [open, setOpen] = useState(false);
-  const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(
-    () => !supabaseEnabled || !hasSupabaseBrowserSession(),
+export function SiteHeaderMenu({
+  initialUser = null,
+  initialIsAdmin = false,
+}: {
+  initialUser?: HeaderAuthUser;
+  initialIsAdmin?: boolean;
+}) {
+  const { user, isAdmin, signOut } = useHeaderAuth(
+    initialUser,
+    initialIsAdmin,
   );
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!supabaseEnabled || !hasSupabaseBrowserSession()) {
-      return;
-    }
-
-    const supabase = createClient();
-
-    supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user);
-      setReady(true);
-      if (data.user) {
-        fetch("/api/admin/status")
-          .then((r) => r.json())
-          .then((body: { isAdmin?: boolean }) => setIsAdmin(Boolean(body.isAdmin)))
-          .catch(() => setIsAdmin(false));
-      }
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      const next = session?.user ?? null;
-      setUser(next);
-      if (next) {
-        fetch("/api/admin/status")
-          .then((r) => r.json())
-          .then((body: { isAdmin?: boolean }) => setIsAdmin(Boolean(body.isAdmin)))
-          .catch(() => setIsAdmin(false));
-      } else {
-        setIsAdmin(false);
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [supabaseEnabled]);
 
   useEffect(() => {
     if (!open) return;
@@ -77,19 +38,10 @@ export function SiteHeaderMenu() {
     };
   }, [open]);
 
-  const signOut = async () => {
-    if (!supabaseEnabled) return;
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    setUser(null);
+  const handleSignOut = async () => {
     setOpen(false);
-    router.push("/");
-    router.refresh();
+    await signOut();
   };
-
-  if (!ready) {
-    return <span className="site-header-auth-placeholder" aria-hidden />;
-  }
 
   return (
     <div className="site-header-menu" ref={menuRef}>
@@ -157,7 +109,7 @@ export function SiteHeaderMenu() {
                 type="button"
                 role="menuitem"
                 className="site-header-menu-item"
-                onClick={() => void signOut()}
+                onClick={() => void handleSignOut()}
               >
                 Sign out
               </button>

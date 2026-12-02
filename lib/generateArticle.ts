@@ -330,11 +330,19 @@ ${buildPrompt(intake, facts, headshotUrl)}`;
   });
 }
 
+export type GenerateProgressEvent = {
+  stage: string;
+  label: string;
+  progress: number;
+  partialArticle?: ArticleJson;
+};
+
 export async function generateArticle(
   intake: IntakeData,
   facts: ExtractedProfileFacts,
   headshotUrl: string,
   supplementalPhotos: SupplementalPhoto[] = [],
+  onProgress?: (event: GenerateProgressEvent) => void,
 ): Promise<ArticleJson> {
   const finalize = (article: ArticleJson) =>
     ensureArticleImages(
@@ -345,17 +353,38 @@ export async function generateArticle(
     );
 
   if (!hasAiKey()) {
+    onProgress?.({ stage: "drafting", label: "Composing article draft…", progress: 65 });
     const mock = buildMockArticle(intake, headshotUrl);
     if (headshotUrl) mock.infobox.imageUrl = headshotUrl;
-    return finalize(mock);
+    const done = finalize(mock);
+    onProgress?.({
+      stage: "finalizing",
+      label: "Formatting article…",
+      progress: 95,
+      partialArticle: done,
+    });
+    return done;
   }
 
-  const promptSupplementalPhotos = await describeSupplementalPhotosForPrompt(
-    supplementalPhotos,
-    intake,
-  );
+  let promptSupplementalPhotos: PromptSupplementalPhoto[] = [];
+  if (supplementalPhotos.length > 0) {
+    onProgress?.({
+      stage: "analyzing-photos",
+      label: `Analyzing ${supplementalPhotos.length} supplemental photo(s)…`,
+      progress: 18,
+    });
+    promptSupplementalPhotos = await describeSupplementalPhotosForPrompt(
+      supplementalPhotos,
+      intake,
+    );
+  }
 
   if (intake.mode === "creative") {
+    onProgress?.({
+      stage: "drafting",
+      label: "Crafting Creative narrative…",
+      progress: 40,
+    });
     const brief = buildCreativeBrief(intake);
     let article = await callCreativeGenerator(
       intake,
@@ -366,6 +395,12 @@ export async function generateArticle(
       supplementalPhotos,
       promptSupplementalPhotos,
     );
+    onProgress?.({
+      stage: "polishing",
+      label: "Checking length & narrative arc…",
+      progress: 75,
+      partialArticle: finalize(article),
+    });
     const minWords = creativeMinWordsForIntake(intake, facts);
     if (articleWordCount(article) < minWords) {
       const retryBrief = buildCreativeBrief(intake);
@@ -391,9 +426,20 @@ export async function generateArticle(
         promptSupplementalPhotos,
       );
     }
+    onProgress?.({
+      stage: "finalizing",
+      label: "Finalizing Creative edition…",
+      progress: 95,
+      partialArticle: finalize(article),
+    });
     return finalize(article);
   }
 
+  onProgress?.({
+    stage: "synthesizing-brief",
+    label: "Synthesizing verified fact sheet…",
+    progress: 28,
+  });
   const sparse = isSparseGenerationInput(intake, facts);
   const factSheet = await synthesizeRealismBrief(intake, facts, { sparse });
   const sourceFacts = buildPrompt(intake, facts, headshotUrl);
@@ -539,10 +585,27 @@ ${sourceFacts}`;
     return `${realismRewriteNote(intake.fullName)}\nProblem detected: ${detail} Paraphrase all intake facts; keep employers and schools but rewrite sentence structure.`;
   }
 
+  onProgress?.({
+    stage: "drafting",
+    label: "Writing Wikipedia biography…",
+    progress: 52,
+  });
   let article = await runRealismPass();
+  onProgress?.({
+    stage: "polishing",
+    label: "Reviewing encyclopedic structure…",
+    progress: 78,
+    partialArticle: finalize(article),
+  });
   for (let attempt = 0; attempt < 5; attempt++) {
     const note = needsRealismRetry(article);
     if (!note) break;
+    onProgress?.({
+      stage: "polishing",
+      label: `Refining prose & citations (pass ${attempt + 1})…`,
+      progress: Math.min(90, 80 + attempt * 2),
+      partialArticle: finalize(article),
+    });
     article = await runRealismPass(note);
   }
 

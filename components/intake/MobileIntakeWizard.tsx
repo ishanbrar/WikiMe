@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { IntakeData } from "@/types/article";
 import {
   INTAKE_SLIDES,
@@ -43,18 +43,6 @@ export function MobileIntakeWizard({
       setPhase("slides");
     }
   }, [slides]);
-
-  useEffect(() => {
-    if (phase !== "slides") return;
-    if (slide?.type === "mode") return;
-    const t = window.setTimeout(() => {
-      const el = formRef.current?.querySelector<HTMLElement>(
-        "input, textarea, select",
-      );
-      el?.focus();
-    }, 280);
-    return () => window.clearTimeout(t);
-  }, [index, phase, slide?.type]);
 
   const slideOptional = (s: IntakeSlide): boolean => {
     if (s.type !== "fields") return false;
@@ -178,7 +166,6 @@ export function MobileIntakeWizard({
                     field={f}
                     value={value}
                     onChange={onChange}
-                    autoFocus={slide.fields[0] === f}
                   />
                 </div>
               ))}

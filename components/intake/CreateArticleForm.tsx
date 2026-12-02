@@ -10,12 +10,15 @@ import { ExtraPhotosUploader } from "@/components/ExtraPhotosUploader";
 import { LoadingButton } from "@/components/LoadingButton";
 import { IntakeRequiredNote } from "@/components/intake/IntakeRequiredNote";
 import { IntakeFieldsGrid } from "@/components/intake/IntakeFieldsGrid";
+import { BioInfoboxExample } from "@/components/intake/BioInfoboxExample";
 import {
   BASICS_FIELDS,
-  BIO_FIELDS,
+  BIO_CORE_FIELDS,
+  BIO_EXTRA_FIELDS,
   SOCIAL_FIELDS,
   CREATE_FORM_SECTIONS,
-  MORE_FIELDS,
+  MORE_CORE_FIELDS,
+  MORE_EXTRA_FIELDS,
   createSectionProgress,
   type CreateFormSectionId,
 } from "@/lib/createFormTabs";
@@ -78,6 +81,21 @@ export function CreateArticleForm({
   const creativeActive = intake.mode === "creative";
   const canGenerate =
     Boolean(intake.fullName.trim()) && Boolean(intake.articleTitle.trim());
+
+  const hasBioExtraData = useMemo(
+    () =>
+      [...BIO_EXTRA_FIELDS, ...SOCIAL_FIELDS].some(
+        (f) => String(intake[f.key] ?? "").trim().length > 0,
+      ),
+    [intake],
+  );
+  const hasMoreExtraData = useMemo(
+    () =>
+      MORE_EXTRA_FIELDS.some(
+        (f) => String(intake[f.key] ?? "").trim().length > 0,
+      ),
+    [intake],
+  );
 
   const progress = useMemo(
     () =>
@@ -197,17 +215,17 @@ export function CreateArticleForm({
       <div className="create-flow-header-spacer" aria-hidden />
 
       <div className="create-flow-scroll">
+        <div className="create-flow-intro">
+          <h1 className="create-flow-page-title">Create your WikiMe article</h1>
+        </div>
+
         <section
           id={sectionDomId("basics")}
           ref={registerSection("basics")}
           className="create-flow-section"
         >
           <h2 className="create-flow-section-title">Basics</h2>
-          <p className="create-flow-section-sub">
-            Choose realism or creative mode, then enter the name on your
-            Wikipedia page.
-          </p>
-          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0 space-y-6">
+          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0 space-y-5 mt-4">
             <ModeSelector
               value={intake.mode}
               onChange={(m) => onIntakeChange({ ...intake, mode: m })}
@@ -228,35 +246,26 @@ export function CreateArticleForm({
         >
           <h2 className="create-flow-section-title">Uploads</h2>
           <p className="create-flow-section-sub">
-            Headshot for the infobox, optional profile screenshots, and up to
-            two extra article photos.
+            Add a portrait for the infobox and optional social or portfolio
+            screenshots for automatic fact extraction.
           </p>
-          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0">
+          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0 space-y-6">
             <HeadshotUploader
-              label="Headshot (for infobox)"
+              label="Portrait / headshot (for bio box)"
               image={headshot}
               subjectName={intake.fullName || intake.articleTitle}
               onChange={onHeadshotChange}
               disabled={busy}
             />
-            <div className="mt-8">
-              <ScreenshotUploader
-                label="Social profile screenshots"
-                multiple
-                images={screenshots}
-                onChange={onScreenshotsChange}
-              />
-            </div>
-            <div className="mt-8">
-              <ExtraPhotosUploader
-                photos={extraPhotos}
-                onChange={onExtraPhotosChange}
-                disabled={busy}
-              />
-            </div>
+            <ScreenshotUploader
+              label="Social profile screenshots (optional)"
+              multiple
+              images={screenshots}
+              onChange={onScreenshotsChange}
+            />
             {screenshots.length > 0 && onExtractScreenshots && (
               <LoadingButton
-                className="btn-secondary mt-4"
+                className="btn-secondary"
                 loading={busy}
                 loadingLabel="Extracting…"
                 onClick={() => void onExtractScreenshots()}
@@ -265,6 +274,21 @@ export function CreateArticleForm({
                 Preview extract from screenshots
               </LoadingButton>
             )}
+            <details className="create-disclosure" open={extraPhotos.length > 0}>
+              <summary className="create-disclosure-summary">
+                <span>Inline article photos (up to 2, optional)</span>
+                <span className="create-disclosure-chevron" aria-hidden>
+                  ▾
+                </span>
+              </summary>
+              <div className="create-disclosure-body">
+                <ExtraPhotosUploader
+                  photos={extraPhotos}
+                  onChange={onExtraPhotosChange}
+                  disabled={busy}
+                />
+              </div>
+            </details>
           </fieldset>
         </section>
 
@@ -275,28 +299,46 @@ export function CreateArticleForm({
         >
           <h2 className="create-flow-section-title">Bio</h2>
           <p className="create-flow-section-sub">
-            Location, education, work, and life events — all optional but improve
-            the article.
+            Key facts for your summary bio box. Every field here is optional.
           </p>
-          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0">
+
+          <BioInfoboxExample intake={intake} headshot={headshot} />
+
+          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0 space-y-5">
             <IntakeFieldsGrid
-              fields={BIO_FIELDS}
+              fields={BIO_CORE_FIELDS}
               value={intake}
               onChange={onIntakeChange}
             />
-            <div className="create-social-block">
-              <h3 className="create-social-heading">Social profiles</h3>
-              <p className="create-social-sub">
-                Optional — links appear at the bottom of your article infobox with
-                Instagram, LinkedIn, and X icons.
-              </p>
-              <IntakeFieldsGrid
-                fields={SOCIAL_FIELDS}
-                value={intake}
-                onChange={onIntakeChange}
-                columns={1}
-              />
-            </div>
+
+            <details className="create-disclosure" open={hasBioExtraData}>
+              <summary className="create-disclosure-summary">
+                <span>Dates, family &amp; social links (optional)</span>
+                <span className="create-disclosure-chevron" aria-hidden>
+                  ▾
+                </span>
+              </summary>
+              <div className="create-disclosure-body space-y-6">
+                <IntakeFieldsGrid
+                  fields={BIO_EXTRA_FIELDS}
+                  value={intake}
+                  onChange={onIntakeChange}
+                />
+                <div className="create-social-block">
+                  <h3 className="create-social-heading">Social profiles</h3>
+                  <p className="create-social-sub">
+                    Links appear at the bottom of your article bio box with
+                    Instagram, LinkedIn, and X icons.
+                  </p>
+                  <IntakeFieldsGrid
+                    fields={SOCIAL_FIELDS}
+                    value={intake}
+                    onChange={onIntakeChange}
+                    columns={1}
+                  />
+                </div>
+              </div>
+            </details>
           </fieldset>
         </section>
 
@@ -305,19 +347,35 @@ export function CreateArticleForm({
           ref={registerSection("more")}
           className="create-flow-section"
         >
-          <h2 className="create-flow-section-title">More</h2>
+          <h2 className="create-flow-section-title">Story &amp; links</h2>
           <p className="create-flow-section-sub">
-            Put everything in <strong>Additional info</strong> if you like — the
-            AI will sort it into the right sections. Or use the optional fields
-            below for labeled details.
+            Paste a bio, resume bullets, or links below—WikiMe organizes them
+            into the right Wikipedia sections automatically.
           </p>
-          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0">
+          <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0 space-y-5">
             <IntakeFieldsGrid
-              fields={MORE_FIELDS}
+              fields={MORE_CORE_FIELDS}
               value={intake}
               onChange={onIntakeChange}
               columns={1}
             />
+
+            <details className="create-disclosure" open={hasMoreExtraData}>
+              <summary className="create-disclosure-summary">
+                <span>Achievements, controversies &amp; profile paste (optional)</span>
+                <span className="create-disclosure-chevron" aria-hidden>
+                  ▾
+                </span>
+              </summary>
+              <div className="create-disclosure-body">
+                <IntakeFieldsGrid
+                  fields={MORE_EXTRA_FIELDS}
+                  value={intake}
+                  onChange={onIntakeChange}
+                  columns={1}
+                />
+              </div>
+            </details>
           </fieldset>
           <SourcePreview
             intake={intake}
@@ -337,8 +395,7 @@ export function CreateArticleForm({
         >
           <h2 className="create-flow-section-title">Style</h2>
           <p className="create-flow-section-sub">
-            Tone and length for both Realism and Creative versions of your
-            article.
+            Tone, length, and whether to generate both Realism and Creative editions.
           </p>
           <fieldset disabled={busy} className="border-0 p-0 m-0 min-w-0">
             <div className="generate-scope" role="group" aria-label="Generation scope">

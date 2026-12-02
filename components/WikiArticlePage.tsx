@@ -189,7 +189,7 @@ export function WikiArticlePage({
         </header>
 
         <div className="wiki-layout">
-        <main className="wiki-main">
+        <div className="wiki-main">
           <div className="wiki-body">
             <div className="wiki-toc-float">
               <WikiContents
@@ -384,7 +384,7 @@ export function WikiArticlePage({
           )}
             </div>
           </div>
-        </main>
+        </div>
 
         <aside className="wiki-right">
           <AppearancePanel

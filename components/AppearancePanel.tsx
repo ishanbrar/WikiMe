@@ -1,6 +1,7 @@
 "use client";
 
 import type { AppearanceSettings } from "@/types/article";
+import { withViewTransition } from "@/lib/viewTransition";
 
 export function AppearancePanel({
   settings,
@@ -26,7 +27,14 @@ export function AppearancePanel({
   const set = <K extends keyof AppearanceSettings>(
     key: K,
     value: AppearanceSettings[K],
-  ) => onSettingsChange({ ...settings, [key]: value });
+  ) => {
+    const apply = () => onSettingsChange({ ...settings, [key]: value });
+    if (key === "color") {
+      withViewTransition(apply);
+    } else {
+      apply();
+    }
+  };
 
   return (
     <div className="wiki-appearance">

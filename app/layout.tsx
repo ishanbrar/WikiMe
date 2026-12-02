@@ -1,14 +1,24 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { isAdminUser } from "@/lib/admin";
 import { CANONICAL_APP_URL } from "@/lib/appUrl";
+import { getAuthUser } from "@/lib/supabase/server";
 import { wikiTitleFont } from "@/lib/wikiFonts";
 import "./globals.css";
 
-const geist = Geist({
-  variable: "--font-geist-sans",
+const newsreader = Newsreader({
+  variable: "--font-display",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const siteTitle = "WikiMe — Your Wikipedia-style biography";
@@ -56,18 +66,27 @@ export const viewport = {
   viewportFit: "cover" as const,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const authUser = await getAuthUser();
+  const initialUser = authUser
+    ? { id: authUser.id, email: authUser.email }
+    : null;
+  const initialIsAdmin = authUser ? isAdminUser(authUser) : false;
+
   return (
     <html
       lang="en"
-      className={`${geist.variable} ${wikiTitleFont.variable} h-full`}
+      className={`${newsreader.variable} ${plusJakarta.variable} ${wikiTitleFont.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
-        <SiteHeader />
+        <SiteHeader
+          initialUser={initialUser}
+          initialIsAdmin={initialIsAdmin}
+        />
         <main className="flex-1">{children}</main>
         <SiteFooter />
       </body>

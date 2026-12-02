@@ -42,9 +42,6 @@ export function HeadshotUploader({
   return (
     <div className={disabled ? "opacity-60 pointer-events-none" : ""}>
       <label className="block text-sm font-medium text-slate-700 mb-2">{label}</label>
-      <p className="text-xs text-slate-500 mb-2">
-        Portrait crop (4:5) sized for the infobox — drag and zoom after you choose a photo.
-      </p>
       <input
         ref={inputRef}
         type="file"

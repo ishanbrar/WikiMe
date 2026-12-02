@@ -67,7 +67,7 @@ export const SOCIAL_FIELDS: IntakeFieldDef[] = [
   },
 ];
 
-export const BIO_FIELDS: IntakeFieldDef[] = [
+export const BIO_CORE_FIELDS: IntakeFieldDef[] = [
   {
     key: "currentLocation",
     label: "Current location",
@@ -77,6 +77,22 @@ export const BIO_FIELDS: IntakeFieldDef[] = [
     name: "address-level2",
   },
   {
+    key: "occupation",
+    label: "Occupation / role",
+    placeholder: INTAKE_PLACEHOLDERS.occupation,
+    optional: true,
+    autocomplete: "organization-title",
+    name: "organization-title",
+  },
+  {
+    key: "education",
+    label: "Education",
+    placeholder: INTAKE_PLACEHOLDERS.education,
+    optional: true,
+    autocomplete: "organization",
+    name: "organization",
+  },
+  {
     key: "birthplace",
     label: "Birthplace / hometown",
     placeholder: INTAKE_PLACEHOLDERS.birthplace,
@@ -84,6 +100,9 @@ export const BIO_FIELDS: IntakeFieldDef[] = [
     autocomplete: "birthplace",
     name: "birthplace",
   },
+];
+
+export const BIO_EXTRA_FIELDS: IntakeFieldDef[] = [
   {
     key: "birthday",
     label: "Birthday",
@@ -102,22 +121,6 @@ export const BIO_FIELDS: IntakeFieldDef[] = [
     inputMode: "numeric",
   },
   {
-    key: "education",
-    label: "Education",
-    placeholder: INTAKE_PLACEHOLDERS.education,
-    optional: true,
-    autocomplete: "organization",
-    name: "organization",
-  },
-  {
-    key: "occupation",
-    label: "Occupation / role",
-    placeholder: INTAKE_PLACEHOLDERS.occupation,
-    optional: true,
-    autocomplete: "organization-title",
-    name: "organization-title",
-  },
-  {
     key: "lifeEvents",
     label: "Life events / family",
     placeholder: INTAKE_PLACEHOLDERS.lifeEvents,
@@ -127,7 +130,12 @@ export const BIO_FIELDS: IntakeFieldDef[] = [
   },
 ];
 
-export const MORE_FIELDS: IntakeFieldDef[] = [
+export const BIO_FIELDS: IntakeFieldDef[] = [
+  ...BIO_CORE_FIELDS,
+  ...BIO_EXTRA_FIELDS,
+];
+
+export const MORE_CORE_FIELDS: IntakeFieldDef[] = [
   {
     key: "extraNotes",
     label: "Additional info (paste anything)",
@@ -136,6 +144,9 @@ export const MORE_FIELDS: IntakeFieldDef[] = [
     textarea: true,
     autocomplete: "off",
   },
+];
+
+export const MORE_EXTRA_FIELDS: IntakeFieldDef[] = [
   {
     key: "achievements",
     label: "Achievements & skills (optional)",
@@ -160,6 +171,11 @@ export const MORE_FIELDS: IntakeFieldDef[] = [
     textarea: true,
     autocomplete: "off",
   },
+];
+
+export const MORE_FIELDS: IntakeFieldDef[] = [
+  ...MORE_CORE_FIELDS,
+  ...MORE_EXTRA_FIELDS,
 ];
 
 function fieldHasValue(intake: IntakeData, key: keyof IntakeData): boolean {

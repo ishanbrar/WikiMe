@@ -11,16 +11,18 @@ export function ModeSelector({
   onChange: (m: ArticleMode) => void;
   readOnly?: boolean;
 }) {
-  const cards: { mode: ArticleMode; title: string; desc: string }[] = [
+  const cards: { mode: ArticleMode; tag: string; title: string; desc: string }[] = [
     {
       mode: "realism",
+      tag: "Grounded",
       title: "Realism Mode",
-      desc: "Grounded biography from your Q&A, screenshots, and pasted profile text. No invented major facts.",
+      desc: "Neutral encyclopedic biography grounded strictly in your Q&A, screenshots, and linked sources. Zero invented major facts.",
     },
     {
       mode: "creative",
+      tag: "Mythic",
       title: "Creative Mode",
-      desc: "Builds a long, legendary fictional biography from your inputs — a new narrative angle every time you generate.",
+      desc: "Turns the same profile into a mythic biography with rivalries, quotes, and fresh subplots on every run.",
     },
   ];
 
@@ -39,7 +41,7 @@ export function ModeSelector({
             aria-pressed={selected}
             onClick={() => !readOnly && onChange(c.mode)}
             className={[
-              "mode-card text-left p-5 rounded-xl border-2 transition-all duration-200",
+              "mode-card text-left",
               isCreative ? "mode-card--creative" : "mode-card--realism",
               selected ? "mode-card--selected" : "",
               dimmed ? "mode-card--dimmed" : "",
@@ -48,7 +50,13 @@ export function ModeSelector({
               .filter(Boolean)
               .join(" ")}
           >
-            <h3 className="font-semibold">{c.title}</h3>
+            <span className="mode-card-sheen" aria-hidden />
+            <div className="mode-card-head">
+              <h3>{c.title}</h3>
+              <span className="mode-card-pill">
+                {selected && !readOnly ? `Active · ${c.tag}` : c.tag}
+              </span>
+            </div>
             <p className="mt-2 text-sm mode-card-desc">{c.desc}</p>
           </button>
         );

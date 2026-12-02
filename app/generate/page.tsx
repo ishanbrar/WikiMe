@@ -42,6 +42,8 @@ import {
 import { type ExtraPhotoUpload } from "@/lib/extraPhotoUpload";
 import { prepareUploadImages } from "@/lib/prepareUploadImages";
 import { saveArticleToServer } from "@/lib/saveArticleClient";
+import { recordPendingArticleClaims } from "@/lib/pendingClaim";
+import { hasSupabaseBrowserSession } from "@/lib/supabase/client";
 import { mapWithConcurrency } from "@/lib/parallelMap";
 import { nanoid } from "nanoid";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -78,8 +80,14 @@ type ClientLinkExtractionResult = {
 function GenerateFlow() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode =
-    searchParams.get("mode") === "creative" ? "creative" : "realism";
+  const modeParam = searchParams.get("mode");
+  const explicitMode: ArticleMode | null =
+    modeParam === "creative"
+      ? "creative"
+      : modeParam === "realism"
+        ? "realism"
+        : null;
+  const initialMode: ArticleMode = explicitMode ?? "realism";
 
   const [intake, setIntake] = useState<IntakeData>(() =>
     createDefaultIntake(initialMode),
@@ -96,6 +104,7 @@ function GenerateFlow() {
   const [genStartedAt, setGenStartedAt] = useState(0);
   const [error, setError] = useState("");
   const [genRun, setGenRun] = useState<GenerationRunState | null>(null);
+  const [previewArticle, setPreviewArticle] = useState<ArticleJson | null>(null);
   const [generateCreativeVersion, setGenerateCreativeVersion] = useState(true);
   const [linkFacts, setLinkFacts] = useState<ExtractedProfileFacts | null>(null);
   const [linkStatuses, setLinkStatuses] = useState<LinkExtractionStatus[]>([]);
@@ -140,11 +149,18 @@ function GenerateFlow() {
               draft.intake as unknown as Record<string, unknown>,
             ),
           ),
+          ...(explicitMode ? { mode: explicitMode } : {}),
         } as IntakeData);
         setFacts(normalizeExtractedFacts(draft.facts ?? emptyExtractedFacts()));
       });
+    } else if (explicitMode) {
+      queueMicrotask(() => {
+        setIntake((prev) =>
+          prev.mode === explicitMode ? prev : { ...prev, mode: explicitMode },
+        );
+      });
     }
-  }, []);
+  }, [explicitMode, initialMode]);
 
   const persistDraft = useCallback(() => {
     saveDraft({ intake, facts, hasImages: headshot.length > 0 || screenshots.length > 0 });
@@ -291,6 +307,7 @@ function GenerateFlow() {
 
   const dismissGeneration = () => {
     setGenerationRun(null);
+    setPreviewArticle(null);
     setGenPhase(null);
     setGenDetail("");
     setBusy(false);
@@ -416,6 +433,7 @@ function GenerateFlow() {
 
     const shotCount = screenshots.length;
     setBusy(true);
+    setPreviewArticle(null);
     setGenStartedAt(Date.now());
     setError("");
     const initialRun = createGenerationRun(shotCount);
@@ -454,7 +472,10 @@ function GenerateFlow() {
       if (prepared.extraPhotos.length) setExtraPhotos(prepared.extraPhotos);
 
       let extracted = facts;
-      if (prepared.screenshots.length > 0) {
+      const intakeUrls = extractUrlsFromText(intakeTextForLinks(intakeFinal));
+
+      const runScreenshotExtraction = async (): Promise<ExtractedProfileFacts> => {
+        if (prepared.screenshots.length === 0) return extracted;
         const hashes = await Promise.all(prepared.screenshots.map(hashDataUrl));
         const cached = getCachedExtractedFacts(hashes);
         if (cached) {
@@ -470,54 +491,87 @@ function GenerateFlow() {
             }
             return next;
           });
-          extracted = normalizeExtractedFacts(cached);
-        } else {
-          let merged = emptyExtractedFacts();
-          for (let i = 0; i < prepared.screenshots.length; i++) {
-            const part = await runStep(
-              `extract-${i}`,
-              `Extracting screenshot ${i + 1} of ${prepared.screenshots.length}…`,
-              () => fetchExtractOne(prepared.screenshots[i], signal),
-            );
-            merged = mergeExtractedFacts(merged, part);
-          }
-          cacheExtractedFacts(hashes, merged);
-          extracted = merged;
+          return normalizeExtractedFacts(cached);
         }
-        if (signal.aborted) return;
-      }
 
-      const urls = extractUrlsFromText(
-        [
-          intakeTextForLinks(intakeFinal),
-          extracted.links.join("\n"),
-          extracted.rawUsefulText.join("\n"),
-        ].join("\n"),
-      );
-      if (urls.length) {
-        extracted = await runStep(
+        const parts = await mapWithConcurrency(
+          prepared.screenshots,
+          EXTRACT_CONCURRENCY,
+          (shot, idx) =>
+            runStep(
+              `extract-${idx}`,
+              `Extracting screenshot ${idx + 1} of ${prepared.screenshots.length}…`,
+              () => fetchExtractOne(shot, signal),
+            ),
+        );
+        let merged = emptyExtractedFacts();
+        for (const part of parts) {
+          merged = mergeExtractedFacts(merged, part);
+        }
+        cacheExtractedFacts(hashes, merged);
+        return merged;
+      };
+
+      const runInitialLinksExtraction = async () => {
+        if (!intakeUrls.length) return null;
+        return runStep(
           "read-links",
-          `Reading linked sources — fetched 0/${urls.length}…`,
+          `Reading ${intakeUrls.length} linked source(s)…`,
           async () => {
             const next = await extractLinkSources(intakeFinal, extracted, true);
             generationLinkStatuses = next.statuses;
-            const fetched = next.statuses.filter((s) =>
-              s.status === "fetched" || s.status === "pdf"
+            const fetched = next.statuses.filter(
+              (s) => s.status === "fetched" || s.status === "pdf",
             ).length;
             setGenerationRun((r) =>
               r
                 ? appendGenerationLog(
                     r,
                     "info",
-                    `Link extraction complete: ${fetched}/${urls.length} readable`,
+                    `Link extraction complete: ${fetched}/${intakeUrls.length} readable`,
                     "read-links",
                   )
                 : r,
             );
+            return next;
+          },
+        );
+      };
+
+      // Run screenshot OCR and intake link extraction concurrently
+      const [screenshotFacts, initialLinksResult] = await Promise.all([
+        runScreenshotExtraction(),
+        runInitialLinksExtraction(),
+      ]);
+      if (signal.aborted) return;
+
+      extracted = screenshotFacts;
+      if (initialLinksResult) {
+        extracted = mergeExtractedFacts(extracted, initialLinksResult.facts);
+      }
+
+      const discoveredUrls = extractUrlsFromText(
+        [
+          intakeTextForLinks(intakeFinal),
+          extracted.links.join("\n"),
+          extracted.rawUsefulText.join("\n"),
+        ].join("\n"),
+      );
+      const hasNewScreenshotUrls = discoveredUrls.some(
+        (u) => !intakeUrls.includes(u),
+      );
+
+      if (hasNewScreenshotUrls) {
+        extracted = await runStep(
+          "read-links",
+          `Reading ${discoveredUrls.length} linked source(s)…`,
+          async () => {
+            const next = await extractLinkSources(intakeFinal, extracted, true);
+            generationLinkStatuses = next.statuses;
             return next.facts;
           },
         );
-      } else {
+      } else if (!intakeUrls.length && !discoveredUrls.length) {
         setGenerationRun((r) =>
           r ? skipGenerationStep(r, "read-links", "No pasted links found") : r,
         );
@@ -572,12 +626,14 @@ function GenerateFlow() {
         );
       };
 
-      const postGenerate = (images: typeof prepared, mode: ArticleMode) =>
-        fetchWithTimeout(
-          "/api/generate-article",
+      const postGenerate = (images: typeof prepared, mode: ArticleMode) => {
+        const headers = new Headers(adminTestHeaders(isAdmin));
+        headers.set("Accept", "text/event-stream");
+        return fetchWithTimeout(
+          "/api/generate-article?stream=1",
           {
             method: "POST",
-            headers: adminTestHeaders(isAdmin),
+            headers,
             body: JSON.stringify({
               intake: { ...intakeFinal, mode },
               facts: extracted,
@@ -593,40 +649,121 @@ function GenerateFlow() {
           },
           GENERATE_FETCH_TIMEOUT_MS,
         );
+      };
 
-      const parseGenerateResponse = async (res: Response, stepId: string) => {
-        const data = await parseJsonResponse<
-          ApiErrorBody & {
-            article?: import("@/types/article").ArticleJson;
-            mock?: boolean;
-            details?: { fieldErrors?: Record<string, string[]> };
-          }
-        >(res);
-        if (!res.ok) {
-          if (isAdmin && data.adminLog?.length) {
-            setGenerationRun((r) =>
-              r ? mergeServerAdminLog(r, data.adminLog, stepId) : r,
-            );
-          }
-          const detail = data.details?.fieldErrors
-            ? Object.entries(data.details.fieldErrors)
-                .map(([k, v]) => `${k}: ${v.join(", ")}`)
-                .join("; ")
-            : "";
-          const msg = apiErrorMessage(data, res);
-          throw new Error(detail ? `${msg} — ${detail}` : msg);
-        }
-        if (isAdmin && data.adminLog?.length) {
+      type GenerateResponsePayload = ApiErrorBody & {
+        article?: ArticleJson;
+        mock?: boolean;
+        details?: { fieldErrors?: Record<string, string[]> };
+      };
+
+      const applyAdminLogs = (logs: string[] | undefined, stepId: string) => {
+        if (isAdmin && logs?.length) {
           setGenerationRun((r) => {
             if (!r) return r;
             let next = r;
-            for (const line of data.adminLog!) {
+            for (const line of logs) {
               next = appendGenerationLog(next, "info", `[server] ${line}`, stepId);
             }
             return next;
           });
         }
-        return data;
+      };
+
+      const parseGenerateResponse = async (
+        res: Response,
+        stepId: string,
+        mode: ArticleMode,
+      ): Promise<GenerateResponsePayload> => {
+        const contentType = res.headers.get("content-type") ?? "";
+        if (!contentType.includes("text/event-stream") || !res.body) {
+          const data = await parseJsonResponse<GenerateResponsePayload>(res);
+          if (!res.ok) {
+            if (isAdmin && data.adminLog?.length) {
+              setGenerationRun((r) =>
+                r ? mergeServerAdminLog(r, data.adminLog, stepId) : r,
+              );
+            }
+            const detail = data.details?.fieldErrors
+              ? Object.entries(data.details.fieldErrors)
+                  .map(([k, v]) => `${k}: ${v.join(", ")}`)
+                  .join("; ")
+              : "";
+            const msg = apiErrorMessage(data, res);
+            throw new Error(detail ? `${msg} — ${detail}` : msg);
+          }
+          applyAdminLogs(data.adminLog, stepId);
+          return data;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let finalPayload: GenerateResponsePayload | null = null;
+        const primaryPreviewMode: ArticleMode = generateCreativeVersion
+          ? intakeFinal.mode
+          : "realism";
+
+        const processEventBlock = (block: string) => {
+          const lines = block.split("\n");
+          let eventName = "message";
+          const dataLines: string[] = [];
+          for (const line of lines) {
+            if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith("data:")) {
+              dataLines.push(line.slice(5).trim());
+            }
+          }
+          if (!dataLines.length) return;
+          const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+
+          if (eventName === "stage") {
+            const label =
+              typeof payload.label === "string" ? payload.label : "";
+            if (label) {
+              updateRunDetail(stepId, `${generateLabel(mode)} ${label}`);
+            }
+          } else if (eventName === "partial") {
+            const partial = payload.article as ArticleJson | undefined;
+            if (partial && mode === primaryPreviewMode) {
+              setPreviewArticle(partial);
+            }
+          } else if (eventName === "complete") {
+            finalPayload = payload as GenerateResponsePayload;
+            if (finalPayload.article && mode === primaryPreviewMode) {
+              setPreviewArticle(finalPayload.article);
+            }
+            applyAdminLogs(finalPayload.adminLog, stepId);
+          } else if (eventName === "error") {
+            const errData = payload as GenerateResponsePayload & { error?: string };
+            if (isAdmin && errData.adminLog?.length) {
+              setGenerationRun((r) =>
+                r ? mergeServerAdminLog(r, errData.adminLog, stepId) : r,
+              );
+            }
+            throw new Error(errData.error || "Article generation failed.");
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() ?? "";
+          for (const part of parts) {
+            if (part.trim()) processEventBlock(part);
+          }
+        }
+        if (buffer.trim()) {
+          processEventBlock(buffer);
+        }
+
+        if (!finalPayload) {
+          throw new Error("Stream ended before article generation completed.");
+        }
+        return finalPayload;
       };
 
       type GenerateOutcome =
@@ -658,9 +795,9 @@ function GenerateFlow() {
                 await res.text().catch(() => "");
                 throw new Error(`Article API returned HTTP ${res.status} (transient).`);
               }
+              const data = await parseGenerateResponse(res, stepId, mode);
               const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
-              updateRunDetail(stepId, `${generateLabel(mode)} Received draft after ${seconds}s; validating…`);
-              const data = await parseGenerateResponse(res, stepId);
+              updateRunDetail(stepId, `${generateLabel(mode)} Completed in ${seconds}s`);
               return { ok: true as const, data, res, mode };
             } catch (e) {
               const phase = mode === "realism" ? "Realism article" : "Creative article";
@@ -693,27 +830,6 @@ function GenerateFlow() {
       };
 
       const generateRequestedModes = async (images: typeof prepared) => {
-        setGenDetail("Writing Realism article (AI)…");
-        let realism = await runStep(
-          "generate-realism",
-          "Writing Realism article (AI)…",
-          () => callGenerateApi(images, "realism"),
-        );
-        if (!realism.ok) {
-          images = await compressFor413(images);
-          setGenDetail("Retrying Realism article (AI)…");
-          realism = await runStep(
-            "generate-realism",
-            "Retrying Realism article after image compression…",
-            () => callGenerateApi(images, "realism"),
-          );
-          if (!realism.ok) {
-            throw new Error(
-              "Upload too large even after compression. Try fewer or smaller images.",
-            );
-          }
-        }
-
         if (!generateCreativeVersion) {
           setGenerationRun((r) =>
             r
@@ -724,24 +840,58 @@ function GenerateFlow() {
                 )
               : r,
           );
+          setGenDetail("Writing Realism article (AI)…");
+          let realism = await runStep(
+            "generate-realism",
+            "Writing Realism article (AI)…",
+            () => callGenerateApi(images, "realism"),
+          );
+          if (!realism.ok) {
+            images = await compressFor413(images);
+            realism = await runStep(
+              "generate-realism",
+              "Retrying Realism article after image compression…",
+              () => callGenerateApi(images, "realism"),
+            );
+            if (!realism.ok) {
+              throw new Error(
+                "Upload too large even after compression. Try fewer or smaller images.",
+              );
+            }
+          }
           return { images, outcomes: [realism] as GenerateOutcome[] };
         }
 
-        setGenDetail("Writing Creative article (AI)…");
-        let creative = await runStep(
-          "generate-creative",
-          "Writing Creative article (AI)…",
-          () => callGenerateApi(images, "creative"),
-        );
-        if (!creative.ok) {
+        // Run Realism and Creative article generation in parallel
+        setGenDetail("Writing Realism & Creative editions in parallel…");
+        let [realism, creative] = await Promise.all([
+          runStep("generate-realism", "Writing Realism article (AI)…", () =>
+            callGenerateApi(images, "realism"),
+          ),
+          runStep("generate-creative", "Writing Creative article (AI)…", () =>
+            callGenerateApi(images, "creative"),
+          ),
+        ]);
+
+        if (!realism.ok || !creative.ok) {
           images = await compressFor413(images);
-          setGenDetail("Retrying Creative article (AI)…");
-          creative = await runStep(
-            "generate-creative",
-            "Retrying Creative article after image compression…",
-            () => callGenerateApi(images, "creative"),
-          );
-          if (!creative.ok) {
+          const retryRealism = !realism.ok
+            ? runStep(
+                "generate-realism",
+                "Retrying Realism article after image compression…",
+                () => callGenerateApi(images, "realism"),
+              )
+            : Promise.resolve(realism);
+          const retryCreative = !creative.ok
+            ? runStep(
+                "generate-creative",
+                "Retrying Creative article after image compression…",
+                () => callGenerateApi(images, "creative"),
+              )
+            : Promise.resolve(creative);
+
+          [realism, creative] = await Promise.all([retryRealism, retryCreative]);
+          if (!realism.ok || !creative.ok) {
             throw new Error(
               "Upload too large even after compression. Try fewer or smaller images.",
             );
@@ -879,7 +1029,7 @@ function GenerateFlow() {
         };
       });
 
-      const realismResult = await runStep(
+      const realismSavePromise = runStep(
         "save-realism",
         "Saving Realism article…",
         async () => {
@@ -888,24 +1038,35 @@ function GenerateFlow() {
           return result;
         },
       );
-      let creativeResult: typeof realismResult | null = null;
-      if (creativeSave) {
-        creativeResult = await runStep(
-          "save-creative",
-          "Saving Creative article…",
-          async () => {
+      const creativeSavePromise = creativeSave
+        ? runStep("save-creative", "Saving Creative article…", async () => {
             const result = await saveArticleToServer(creativeSave, { isAdmin });
             if (!result.ok) throw new Error(result.error);
             return result;
-          },
-        );
-      } else {
+          })
+        : Promise.resolve(null);
+
+      if (!creativeSave) {
         setGenerationRun((r) =>
           r ? skipGenerationStep(r, "save-creative", "Realism only selected") : r,
         );
       }
+
+      const [realismResult, creativeResult] = await Promise.all([
+        realismSavePromise,
+        creativeSavePromise,
+      ]);
       const saved =
         primaryMode === "creative" && creativeResult ? creativeResult : realismResult;
+
+      if (!hasSupabaseBrowserSession()) {
+        recordPendingArticleClaims([
+          { id: realismSave.id, slug: realismResult.slug },
+          ...(creativeSave && creativeResult
+            ? [{ id: creativeSave.id, slug: creativeResult.slug }]
+            : []),
+        ]);
+      }
 
       if (signal.aborted) return;
 
@@ -985,10 +1146,13 @@ function GenerateFlow() {
           errorMessage={genRun.failed ? genRun.errorMessage : undefined}
           hasUploads={hasUploads}
           onDismiss={genRun.failed ? dismissGeneration : undefined}
+          subjectName={intake.articleTitle || intake.fullName}
+          headshotUrl={headshot[0]}
+          previewArticle={previewArticle}
         />
       )}
 
-      <main className={`create-page-main safe-top ${busy ? "ui-busy" : ""}`}>
+      <div className={`create-page-main safe-top ${busy ? "ui-busy" : ""}`}>
         <CreateArticleForm
           intake={intake}
           onIntakeChange={setIntake}
@@ -1035,7 +1199,7 @@ function GenerateFlow() {
             </ul>
           </section>
         )}
-      </main>
+      </div>
     </div>
   );
 }
