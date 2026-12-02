@@ -1,24 +1,22 @@
 import {
+  DEFAULT_OPENROUTER_MODEL,
   openRouterChatCompletion,
   textModelFallbackChain,
-  visionModelFallbackChain,
 } from "@/lib/openRouter";
 import { geminiDirectGenerateContent } from "@/lib/geminiDirect";
 
 /** Per OpenRouter/Gemini request — prevents hung generations. */
 const AI_REQUEST_TIMEOUT_MS = 90_000;
+const DIRECT_GEMINI_MODEL = "gemini-3.1-flash-lite";
 
 export const VISION_MODEL =
-  process.env.OPENROUTER_VISION_MODEL ?? "google/gemini-2.0-flash-001";
+  process.env.OPENROUTER_VISION_MODEL || DEFAULT_OPENROUTER_MODEL;
 export const TEXT_MODEL =
-  process.env.OPENROUTER_TEXT_MODEL ?? "google/gemini-2.0-flash-lite-001";
+  process.env.OPENROUTER_TEXT_MODEL || DEFAULT_OPENROUTER_MODEL;
 export const TEXT_MODEL_CREATIVE =
-  process.env.OPENROUTER_CREATIVE_MODEL ?? "google/gemini-2.0-flash-001";
-/** Stronger model for Realism — must interpret and rewrite intake, not paste it. */
+  process.env.OPENROUTER_CREATIVE_MODEL || DEFAULT_OPENROUTER_MODEL;
 export const TEXT_MODEL_REALISM =
-  process.env.OPENROUTER_REALISM_MODEL ??
-  process.env.OPENROUTER_TEXT_MODEL ??
-  "google/gemini-2.0-flash-001";
+  process.env.OPENROUTER_REALISM_MODEL || TEXT_MODEL;
 
 export function hasAiKey(): boolean {
   return Boolean(
@@ -75,7 +73,7 @@ async function directGeminiGenerateText(
   if (!key) throw new Error("No Gemini API key configured");
 
   return geminiDirectGenerateContent(
-    "gemini-2.0-flash",
+    DIRECT_GEMINI_MODEL,
     key,
     {
       contents: [{ parts: [{ text: `${system}\n\n${user}` }] }],
@@ -106,7 +104,7 @@ async function directGeminiVision(
   ];
 
   return geminiDirectGenerateContent(
-    "gemini-2.0-flash",
+    DIRECT_GEMINI_MODEL,
     key,
     {
       contents: [{ parts }],
@@ -179,19 +177,7 @@ export async function generateText(
       throw new Error("Direct Gemini requires GEMINI_API_KEY when OpenRouter is not configured");
     }
 
-    return geminiDirectGenerateContent(
-      "gemini-2.0-flash-lite",
-      getDirectGeminiKey()!,
-      {
-        contents: [{ parts: [{ text: `${system}\n\n${user}` }] }],
-        generationConfig: {
-          temperature: options?.temperature ?? 0.7,
-          maxOutputTokens: options?.maxTokens ?? 4096,
-          responseMimeType: "application/json",
-        },
-      },
-      { fallbackOutputTokens: options?.maxTokens ?? 4096 },
-    );
+    return directGeminiGenerateText(system, user, options);
   } catch (e) {
     throw wrapAiFetchError(e);
   }
@@ -230,7 +216,7 @@ export async function generateVision(
               response_format: { type: "json_object" },
             },
             {
-              models: visionModelFallbackChain(VISION_MODEL),
+              models: textModelFallbackChain(VISION_MODEL),
               signal: AbortSignal.timeout(requestTimeoutMs),
               label: "generateVision",
             },

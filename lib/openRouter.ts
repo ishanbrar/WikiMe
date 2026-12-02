@@ -1,4 +1,6 @@
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
+const BACKUP_OPENROUTER_MODEL = "openai/gpt-4.1-mini";
 
 const MAX_RETRIES_PER_MODEL = 3;
 const INITIAL_RETRY_MS = 2000;
@@ -10,36 +12,14 @@ export function openRouterReferer(): string {
   );
 }
 
-/** Models to try when the preferred slug is rate-limited on OpenRouter. */
+/** The built-in models both support text, images, and JSON responses. */
 export function textModelFallbackChain(preferred: string): string[] {
-  const chain: string[] = [];
-  const seen = new Set<string>();
-  const add = (m: string) => {
-    const id = m.trim();
-    if (!id || seen.has(id)) return;
-    seen.add(id);
-    chain.push(id);
-  };
-
-  add(preferred);
-  if (preferred.includes("flash-001") && !preferred.includes("lite")) {
-    add("google/gemini-2.0-flash-lite-001");
-  }
-  add("google/gemini-2.5-flash");
-  add("google/gemini-2.0-flash-lite-001");
-
-  const extra = process.env.OPENROUTER_FALLBACK_MODELS?.split(",").map((s) => s.trim());
-  if (extra) for (const m of extra) add(m);
-
-  return chain;
-}
-
-export function visionModelFallbackChain(preferred: string): string[] {
-  const chain = textModelFallbackChain(preferred);
-  if (!chain.includes("google/gemini-2.0-flash-lite-001")) {
-    chain.push("google/gemini-2.0-flash-lite-001");
-  }
-  return chain;
+  const extra = process.env.OPENROUTER_FALLBACK_MODELS?.split(",") ?? [];
+  return [...new Set(
+    [preferred, DEFAULT_OPENROUTER_MODEL, BACKUP_OPENROUTER_MODEL, ...extra]
+      .map((model) => model.trim())
+      .filter(Boolean),
+  )];
 }
 
 function isRetryableStatus(status: number): boolean {
@@ -131,12 +111,16 @@ export async function openRouterChatCompletion(
       }
 
       const errBody = await res.text();
+      if (res.status === 404 || res.status === 410) {
+        lastError = "The configured AI models are currently unavailable. Try again shortly.";
+        console.warn(`[WikiMe] OpenRouter model unavailable (${model}, HTTP ${res.status})`);
+        break;
+      }
       lastError = parseRateLimitMessage(res.status, errBody);
 
       if (!isRetryableStatus(res.status)) {
-        throw new Error(
-          `OpenRouter error: ${res.status} ${errBody.slice(0, 500)}`,
-        );
+        console.warn(`[WikiMe] OpenRouter rejected ${model} (HTTP ${res.status})`);
+        throw new Error(lastError);
       }
 
       if (attempt < MAX_RETRIES_PER_MODEL - 1) {

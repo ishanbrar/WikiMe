@@ -3,9 +3,9 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase/admin";
 /** Default weekly cap for GEMINI_API_KEY backup usage (USD). */
 export const DEFAULT_GEMINI_FALLBACK_WEEKLY_BUDGET_USD = 0.5;
 
-/** Gemini 2.0 Flash list pricing (USD per 1M tokens). */
-const FLASH_INPUT_USD_PER_M = 0.1;
-const FLASH_OUTPUT_USD_PER_M = 0.4;
+/** Gemini 3.1 Flash Lite standard input and output prices (USD per 1M tokens). */
+const FLASH_INPUT_USD_PER_M = 0.25;
+const FLASH_OUTPUT_USD_PER_M = 1.5;
 
 /** Conservative pre-check reserve so concurrent calls stay near the cap. */
 const PRECHECK_RESERVE_USD = 0.05;
@@ -56,6 +56,7 @@ export function estimateGeminiFlashCostUsd(
 export type GeminiUsageMetadata = {
   promptTokenCount?: number;
   candidatesTokenCount?: number;
+  thoughtsTokenCount?: number;
   totalTokenCount?: number;
 };
 
@@ -64,7 +65,7 @@ export function costFromGeminiUsage(
   fallbackOutputTokens = 2048,
 ): number {
   const input = usage?.promptTokenCount ?? 0;
-  let output = usage?.candidatesTokenCount ?? 0;
+  let output = (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
   if (output === 0 && usage?.totalTokenCount && usage.totalTokenCount > input) {
     output = usage.totalTokenCount - input;
   }
@@ -122,7 +123,7 @@ export async function recordGeminiFallbackUsage(
 
   const cost = costFromGeminiUsage(usage, fallbackOutputTokens);
   const inputTokens = usage?.promptTokenCount ?? 0;
-  let outputTokens = usage?.candidatesTokenCount ?? 0;
+  let outputTokens = (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
   if (
     outputTokens === 0 &&
     usage?.totalTokenCount &&

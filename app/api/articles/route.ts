@@ -3,11 +3,12 @@ import { z } from "zod";
 import { nanoid } from "nanoid";
 import { buildArticleUrl } from "@/lib/articlePaths";
 import { getAppBaseUrl } from "@/lib/appUrl";
-import { canEditArticle } from "@/lib/articleAccess";
+import { articleForViewer, canEditArticle } from "@/lib/articleAccess";
 import {
   saveArticleServer,
   getArticleByIdServer,
   getArticleBySlugServer,
+  getCachedArticleBySlugServer,
 } from "@/lib/articleStore";
 import { isAdminUser } from "@/lib/admin";
 import { validateArticleSlug } from "@/lib/articleSlug";
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       creatorEmail: adminEditingOther
         ? existing!.creatorEmail
         : (existing?.creatorEmail ?? user?.email ?? undefined),
-      isPublic: true,
+      isPublic: existing?.isPublic ?? true,
       shortLink: existing?.shortLink ?? false,
       alternateSlug: parsed.data.alternateSlug ?? existing?.alternateSlug,
       createdAt: existing?.createdAt ?? now,
@@ -108,13 +109,13 @@ export async function GET(req: Request) {
   if (!slug) {
     return NextResponse.json({ error: "slug required" }, { status: 400 });
   }
-  const article = await getArticleBySlugServer(slug);
-  if (!article) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
-  const user = await getAuthUser();
-  return NextResponse.json({
-    article,
-    canEdit: canEditArticle(user, article),
-  });
+  const headers = { "Cache-Control": "private, no-store" };
+  const [saved, user] = await Promise.all([
+    getCachedArticleBySlugServer(slug),
+    getAuthUser(),
+  ]);
+  const access = articleForViewer(user, saved);
+  return access
+    ? NextResponse.json(access, { headers })
+    : NextResponse.json({ error: "Not found" }, { status: 404, headers });
 }

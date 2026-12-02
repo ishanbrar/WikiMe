@@ -8,7 +8,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  return sharedArticleMetadata(slug);
+  return sharedArticleMetadata(slug, true);
 }
 
 export default async function RootSlugArticlePage({

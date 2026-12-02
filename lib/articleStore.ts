@@ -407,13 +407,17 @@ export async function getArticleBySlugServer(
 export async function getCachedArticleBySlugServer(
   slug: string,
 ): Promise<SavedArticle | null> {
+  const example = getExampleArticleBySlug(slug);
+  if (example) return example;
+  // Generated IDs can include uppercase letters and underscores.
+  if (!/^[A-Za-z0-9_-]{3,64}$/.test(slug)) return null;
+
   if (isSupabaseConfigured()) {
-    const saved = await getCachedArticleBySlugSupabase(slug);
-    if (saved) return saved;
-  } else if (!isVercelDeployment()) {
-    const saved = await getArticleBySlugFile(slug);
-    if (saved) return saved;
+    return getCachedArticleBySlugSupabase(slug);
+  }
+  if (!isVercelDeployment()) {
+    return getArticleBySlugFile(slug);
   }
 
-  return getExampleArticleBySlug(slug);
+  return null;
 }

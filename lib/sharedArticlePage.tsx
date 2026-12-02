@@ -1,6 +1,6 @@
-import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cache } from "react";
 import { getCachedArticleBySlugServer } from "@/lib/articleStore";
-import { getExampleArticleBySlug } from "@/lib/exampleArticle";
 import { getAppBaseUrl } from "@/lib/appUrl";
 import {
   savedArticleJsonLd,
@@ -8,18 +8,24 @@ import {
   serializeJsonLd,
 } from "@/lib/articleSeo";
 import { ArticleEditor } from "@/components/ArticleEditor";
-import { canEditArticle } from "@/lib/articleAccess";
+import { articleForViewer } from "@/lib/articleAccess";
 import { getAuthUser } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
+export const getSharedArticleForViewer = cache(async (slug: string) => {
+  const [saved, user] = await Promise.all([
+    getCachedArticleBySlugServer(slug),
+    getAuthUser(),
+  ]);
+  return articleForViewer(user, saved);
+});
+
 export async function sharedArticleMetadata(
   slug: string,
+  requireShortLink = false,
 ): Promise<Metadata> {
-  const saved =
-    (await getCachedArticleBySlugServer(slug)) ??
-    getExampleArticleBySlug(slug) ??
-    null;
-  if (!saved) {
+  const saved = (await getSharedArticleForViewer(slug))?.article;
+  if (!saved || (requireShortLink && !saved.shortLink)) {
     return {
       title: "Article not found",
       robots: { index: false, follow: false },
@@ -37,26 +43,14 @@ export async function SharedArticlePageBody({
   slug: string;
   requireShortLink?: boolean;
 }) {
-  const saved = await getCachedArticleBySlugServer(slug);
-
-  if (!saved || (requireShortLink && !saved.shortLink)) {
-    return (
-      <div className="p-12 text-center">
-        <h1 className="text-xl font-semibold">Article not found</h1>
-        <p className="mt-2 text-slate-600">
-          This share link may have expired or the server was restarted (file-based storage).
-        </p>
-        <Link href="/" className="text-blue-600 mt-4 inline-block">
-          Go home
-        </Link>
-      </div>
-    );
+  const access = await getSharedArticleForViewer(slug);
+  if (!access || (requireShortLink && !access.article.shortLink)) {
+    notFound();
   }
+  const { article: saved, canEdit } = access;
 
   const baseUrl = getAppBaseUrl();
   const jsonLd = savedArticleJsonLd(saved, slug, baseUrl);
-  const user = await getAuthUser();
-  const editable = canEditArticle(user, saved);
 
   return (
     <>
@@ -75,7 +69,7 @@ export async function SharedArticlePageBody({
         shortLink={saved.shortLink ?? false}
         alternateSlug={saved.alternateSlug}
         articleMode={saved.mode}
-        canEdit={editable}
+        canEdit={canEdit}
       />
     </>
   );

@@ -3,7 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const BOT_USER_AGENT =
   /bot|crawler|spider|crawling|facebookexternalhit|facebot|twitterbot|slackbot|discordbot|linkedinbot|whatsapp|telegrambot|pinterest|preview|embedly|quora link preview|google-inspectiontool|bingpreview/i;
-const REQUIRE_AUTH_FOR_PUBLIC_ARTICLES = true;
 
 function hasSupabaseAuthCookie(request: NextRequest): boolean {
   return request.cookies
@@ -48,23 +47,6 @@ export async function middleware(request: NextRequest) {
       status: 403,
       headers: {
         "Cache-Control": "public, max-age=86400",
-        "X-Robots-Tag": "noindex, nofollow, noimageindex",
-      },
-    });
-  }
-
-  if (
-    REQUIRE_AUTH_FOR_PUBLIC_ARTICLES &&
-    !hasAuthCookie &&
-    (isPublicArticlePath(request.nextUrl.pathname) ||
-      (request.nextUrl.pathname === "/api/articles" &&
-        (request.method === "GET" || request.method === "HEAD")))
-  ) {
-    return new NextResponse("Public article access is temporarily unavailable.", {
-      status: 503,
-      headers: {
-        "Cache-Control": "public, max-age=300",
-        "Retry-After": "300",
         "X-Robots-Tag": "noindex, nofollow, noimageindex",
       },
     });
