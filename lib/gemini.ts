@@ -219,6 +219,7 @@ export async function generateVision(
               models: textModelFallbackChain(VISION_MODEL),
               signal: AbortSignal.timeout(requestTimeoutMs),
               label: "generateVision",
+              imageInput: true,
             },
           );
           if (out.trim()) return out;

@@ -1,6 +1,10 @@
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
-const BACKUP_OPENROUTER_MODEL = "openai/gpt-4.1-mini";
+export const DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+const BACKUP_OPENROUTER_MODELS = [
+  "google/gemini-3.1-flash-lite",
+  "openai/gpt-4.1-mini",
+];
+const DEEPSEEK_MAX_PRICE = { prompt: 0.1, completion: 0.4 };
 
 const MAX_RETRIES_PER_MODEL = 3;
 const INITIAL_RETRY_MS = 2000;
@@ -16,7 +20,7 @@ export function openRouterReferer(): string {
 export function textModelFallbackChain(preferred: string): string[] {
   const extra = process.env.OPENROUTER_FALLBACK_MODELS?.split(",") ?? [];
   return [...new Set(
-    [preferred, DEFAULT_OPENROUTER_MODEL, BACKUP_OPENROUTER_MODEL, ...extra]
+    [preferred, DEFAULT_OPENROUTER_MODEL, ...BACKUP_OPENROUTER_MODELS, ...extra]
       .map((model) => model.trim())
       .filter(Boolean),
   )];
@@ -65,6 +69,7 @@ export async function openRouterChatCompletion(
     models: string[];
     signal?: AbortSignal;
     label?: string;
+    imageInput?: boolean;
   },
 ): Promise<string> {
   const models = options.models.filter(Boolean);
@@ -73,6 +78,19 @@ export async function openRouterChatCompletion(
   let lastError = "OpenRouter request failed";
 
   for (const model of models) {
+    const useDeepSeekRouting = model === DEFAULT_OPENROUTER_MODEL;
+    const payload = JSON.stringify({
+      ...body,
+      model,
+      ...(useDeepSeekRouting && {
+        provider: {
+          sort: options.imageInput ? "latency" : "throughput",
+          require_parameters: true,
+          max_price: DEEPSEEK_MAX_PRICE,
+        },
+        reasoning: { enabled: false },
+      }),
+    });
     for (let attempt = 0; attempt < MAX_RETRIES_PER_MODEL; attempt++) {
       const res = await fetch(OPENROUTER_URL, {
         method: "POST",
@@ -82,7 +100,7 @@ export async function openRouterChatCompletion(
           "HTTP-Referer": openRouterReferer(),
           "X-Title": "WikiMe",
         },
-        body: JSON.stringify({ ...body, model }),
+        body: payload,
         signal: options.signal,
       });
 
@@ -106,6 +124,8 @@ export async function openRouterChatCompletion(
         }
         if (models[0] !== model) {
           console.info(`[WikiMe] OpenRouter used fallback model: ${model}`);
+        } else if (useDeepSeekRouting) {
+          console.info(`[WikiMe] OpenRouter completed ${options.label ?? "request"} with ${model}`);
         }
         return text;
       }
