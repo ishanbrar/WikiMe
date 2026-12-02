@@ -132,7 +132,7 @@ const getCachedArticleBySlugSupabase = unstable_cache(
   async (slug: string): Promise<SavedArticle | null> => {
     return getArticleBySlugSupabase(slug);
   },
-  ["article-by-slug"],
+  ["article-by-slug-v2"],
   {
     tags: [ARTICLES_CACHE_TAG],
     revalidate: false,
