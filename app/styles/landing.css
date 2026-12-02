@@ -747,11 +747,6 @@
 }
 
 .home-example-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 2rem;
   margin-bottom: 2rem;
 }
 
@@ -773,24 +768,6 @@
   line-height: 1.55;
 }
 
-.home-example-cta {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--wm-accent);
-  text-decoration: underline;
-  text-decoration-color: rgba(27, 75, 138, 0.35);
-  transition:
-    color 140ms var(--wm-ease-out),
-    text-decoration-color 140ms var(--wm-ease-out);
-}
-
-.home-example-cta:hover {
-  color: var(--wm-accent-hover);
-  text-decoration-color: var(--wm-accent-hover);
-}
-
 .home-example-split {
   display: grid;
   grid-template-columns: 1fr;
@@ -807,6 +784,7 @@
 
 .home-example-demo-col {
   min-width: 0;
+  margin: 0;
 }
 
 .home-example-demo-label {
@@ -839,6 +817,11 @@
   height: auto;
 }
 
+.home-example-resume {
+  border: 1px solid var(--wm-border-strong);
+  border-radius: var(--wm-radius-md);
+}
+
 .home-example-screenshot-caption {
   display: block;
   padding: 0.6rem 0.85rem;
@@ -848,120 +831,6 @@
   text-align: left;
   background: var(--wm-bg-subtle);
   border-top: 1px solid var(--wm-border);
-}
-
-.home-example-accordion-trigger {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  background: var(--wm-surface);
-  border: 1px solid var(--wm-border-strong);
-  border-radius: var(--wm-radius-md);
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: var(--wm-ink);
-  cursor: pointer;
-}
-
-.home-example-accordion-panel {
-  margin-top: 0.85rem;
-}
-
-/* Profile card sample */
-.linkedin-mock {
-  border: 1px solid var(--wm-border-strong);
-  border-radius: var(--wm-radius-md);
-  overflow: hidden;
-  background: var(--wm-surface);
-  font-family: var(--wm-font-sans);
-  font-size: 0.8125rem;
-}
-
-.linkedin-mock-chrome {
-  padding: 0.45rem 0.85rem;
-  background: var(--wm-bg-subtle);
-  border-bottom: 1px solid var(--wm-border);
-}
-
-.linkedin-mock-url {
-  font-size: 0.75rem;
-  color: var(--wm-ink-muted);
-}
-
-.linkedin-mock-body {
-  padding: 1rem;
-}
-
-.linkedin-mock-top {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  margin-bottom: 0.75rem;
-}
-
-.linkedin-mock-avatar-wrap {
-  border: 1px solid var(--wm-border);
-  border-radius: 50%;
-  width: 3.5rem;
-  height: 3.5rem;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.linkedin-mock-avatar {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.linkedin-mock-name {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--wm-ink);
-}
-
-.linkedin-mock-headline {
-  margin: 0.15rem 0 0;
-  color: var(--wm-ink-secondary);
-  line-height: 1.35;
-}
-
-.linkedin-mock-meta {
-  margin: 0.15rem 0 0;
-  color: var(--wm-ink-muted);
-  font-size: 0.75rem;
-}
-
-.linkedin-mock-section {
-  margin-top: 0.7rem;
-  padding-top: 0.7rem;
-  border-top: 1px solid var(--wm-border);
-}
-
-.linkedin-mock-section h4 {
-  margin: 0 0 0.3rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--wm-ink);
-}
-
-.linkedin-mock-section p,
-.linkedin-mock-section ul {
-  margin: 0;
-  color: var(--wm-ink-secondary);
-  line-height: 1.45;
-}
-
-.linkedin-mock-section ul {
-  padding-left: 1rem;
-}
-
-.linkedin-mock-section li {
-  margin-bottom: 0.3rem;
 }
 
 /* ——— Asymmetric Editorial Workflow Ledger ——— */
