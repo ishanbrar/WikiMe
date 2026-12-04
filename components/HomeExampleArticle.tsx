@@ -37,6 +37,7 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
     <section className="home-example" aria-labelledby="home-example-heading">
       <div key={mode} className="home-example-panel">
         <div className="home-example-header">
+          <p className="landing-kicker">Proof</p>
           <h2 id="home-example-heading" className="home-example-title">
             {copy.title}
           </h2>
@@ -45,18 +46,21 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
 
         <div className="home-example-split">
           <figure className="home-example-demo-col">
-            <figcaption className="home-example-demo-label">Before · Maya Chen’s résumé</figcaption>
             <Image
               src="/examples/maya-chen-resume-crop.webp"
               alt="Top of Maya Chen’s résumé listing her work as Lumen Labs co-founder and CEO, OpenGrid co-creator, and her Stanford computer science degree."
               width={1020}
               height={678}
               className="home-example-screenshot home-example-resume"
+              loading="eager"
               sizes="(max-width: 899px) calc(100vw - 2rem), 440px"
             />
+            <figcaption className="home-example-caption">
+              <span className="home-example-fig">Fig. 01</span>
+              <span>Before · Maya Chen’s résumé</span>
+            </figcaption>
           </figure>
           <figure className="home-example-demo-col">
-            <figcaption className="home-example-demo-label">After · {copy.demoLabel}</figcaption>
             <Link href={`/a/${slug}`} className="home-example-screenshot-link">
               <Image
                 src={shot.src}
@@ -64,11 +68,15 @@ export function HomeExampleArticle({ mode }: { mode: ArticleMode }) {
                 width={shot.width}
                 height={shot.height}
                 className="home-example-screenshot"
+                loading="eager"
                 placeholder="blur"
                 blurDataURL={MAYA_SCREENSHOT_BLUR}
                 sizes="(max-width: 899px) calc(100vw - 2rem), 600px"
               />
-              <span className="home-example-screenshot-caption">{copy.screenshotCaption}</span>
+              <span className="home-example-screenshot-caption">
+                <span className="home-example-fig">Fig. 02</span>
+                <span>{copy.screenshotCaption}</span>
+              </span>
             </Link>
           </figure>
         </div>

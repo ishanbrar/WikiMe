@@ -29,7 +29,7 @@ export function EncodedShareClient({ encoded }: { encoded: string | null }) {
     return (
       <div className="p-12 text-center">
         <p>Missing share data.</p>
-        <Link href="/" className="text-blue-600">
+        <Link href="/" className="text-accent">
           Home
         </Link>
       </div>

@@ -55,14 +55,23 @@ export function LandingPage() {
   return (
     <div className="landing">
       <div className="landing-container">
+        <p className="landing-nameplate">
+          <span>Vol. I</span>
+          <span>A personal encyclopaedia</span>
+          <span>Two editions</span>
+        </p>
+
         <section className="landing-hero">
           <div className="landing-hero-grid">
             <div className="landing-hero-copy">
-              <h1 className="landing-title">Your life, as a Wikipedia article</h1>
+              <p className="landing-kicker">Biography</p>
+              <h1 className="landing-title">
+                Your life, <em>as a Wikipedia article</em>
+              </h1>
               <p className="landing-lead">
-                Upload a portrait, social screenshots, or profile links. WikiMe
-                drafts a structured encyclopedic biography with an infobox, table
-                of contents, and citations.
+                A portrait, a few screenshots, or the links you already have.
+                WikiMe drafts the entry: an infobox, a table of contents, and
+                citations.
               </p>
               <div className="landing-hero-actions">
                 <Link
@@ -75,13 +84,14 @@ export function LandingPage() {
                   href={`/a/${EXAMPLE_REALISM_SLUG}`}
                   className="landing-cta-secondary"
                 >
-                  Read Maya Chen example
+                  Read the Maya Chen example
                 </Link>
               </div>
             </div>
 
             <aside className="landing-specimen-wrap" aria-label="Infobox preview">
               <div className="landing-specimen-controls">
+                <span className="landing-specimen-label">Edition</span>
                 <HomeExampleModeTabs
                   value={exampleMode}
                   onChange={handleExampleModeChange}
@@ -92,25 +102,20 @@ export function LandingPage() {
                 key={exampleMode}
                 className={`landing-infobox-card landing-infobox-card--${exampleMode} home-example-panel`}
               >
-                <div className="landing-infobox-head">
-                  <div>
-                    <h2 className="landing-infobox-title">Maya Chen</h2>
-                    <p className="landing-infobox-sub">{specimen.subtitle}</p>
-                  </div>
-                </div>
-
-                <div className="landing-infobox-photo-row">
-                  <Image
-                    src="/examples/maya-chen-headshot.jpg"
-                    alt="Maya Chen sample infobox portrait"
-                    width={96}
-                    height={118}
-                    className="landing-infobox-photo"
-                    priority
-                  />
-                  <p className="landing-infobox-lead">{specimen.lead}</p>
-                </div>
-
+                <p className="landing-infobox-kicker">
+                  {exampleMode === "realism" ? "Grounded edition" : "Mythic edition"}
+                </p>
+                <h2 className="landing-infobox-title">Maya Chen</h2>
+                <p className="landing-infobox-sub">{specimen.subtitle}</p>
+                <Image
+                  src="/examples/maya-chen-headshot.jpg"
+                  alt="Maya Chen sample infobox portrait"
+                  width={96}
+                  height={118}
+                  className="landing-infobox-photo"
+                  priority
+                />
+                <p className="landing-infobox-lead">{specimen.lead}</p>
                 <dl className="landing-infobox-rows">
                   {specimen.rows.map((row) => (
                     <div key={row.label} className="landing-infobox-row">
@@ -119,10 +124,9 @@ export function LandingPage() {
                     </div>
                   ))}
                 </dl>
-
                 <div className="landing-infobox-foot">
-                  <span>{exampleMode === "realism" ? "Grounded edition" : "Mythic edition"}</span>
-                  <Link href={`/a/${specimenSlug}`}>Open full article</Link>
+                  <span>Sample entry</span>
+                  <Link href={`/a/${specimenSlug}`}>Open the entry</Link>
                 </div>
               </div>
             </aside>
@@ -135,12 +139,11 @@ export function LandingPage() {
 
         <section className="landing-modes">
           <div className="landing-modes-head">
-            <div>
-              <h2>Choose your narrative mode</h2>
-              <p className="landing-modes-sub">
-                Generate both versions together or start directly in the voice you want.
-              </p>
-            </div>
+            <p className="landing-kicker">Editions</p>
+            <h2>Choose your narrative mode</h2>
+            <p className="landing-modes-sub">
+              Generate both versions together, or start in the voice you want.
+            </p>
           </div>
           <ModeSelector
             value={"realism" as ArticleMode}

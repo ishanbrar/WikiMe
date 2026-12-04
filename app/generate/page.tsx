@@ -1183,7 +1183,7 @@ function GenerateFlow() {
                 <li key={a.id}>
                   <Link
                     href={`/article?id=${a.id}`}
-                    className="text-blue-600 hover:underline"
+                    className="text-accent hover:underline"
                   >
                     {a.articleJson.title}
                   </Link>

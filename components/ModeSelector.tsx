@@ -27,9 +27,13 @@ export function ModeSelector({
   ];
 
   return (
-    <div className="grid md:grid-cols-2 gap-4" role="group" aria-label="Article mode">
+    <div
+      className={readOnly ? "mode-grid" : "mode-grid grid md:grid-cols-2 gap-4"}
+      role="group"
+      aria-label="Article mode"
+    >
       {cards.map((c) => {
-        const selected = value === c.mode;
+        const selected = !readOnly && value === c.mode;
         const dimmed = !readOnly && !selected;
         const isCreative = c.mode === "creative";
 

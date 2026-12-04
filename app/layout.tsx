@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PendingClaimSync } from "@/components/PendingClaimSync";
@@ -9,17 +9,27 @@ import { getAuthUser } from "@/lib/supabase/server";
 import { wikiTitleFont } from "@/lib/wikiFonts";
 import "./globals.css";
 
-const newsreader = Newsreader({
+const fraunces = Fraunces({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  display: "swap",
+  style: ["normal", "italic"],
+  axes: ["SOFT", "WONK", "opsz"],
+});
+
+const plexSans = IBM_Plex_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  display: "swap",
+  weight: "variable",
   style: ["normal", "italic"],
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-sans",
+const plexMono = IBM_Plex_Mono({
+  variable: "--font-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  display: "swap",
+  weight: ["400", "500"],
 });
 
 const siteTitle = "WikiMe — Your Wikipedia-style biography";
@@ -81,15 +91,18 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${plusJakarta.variable} ${wikiTitleFont.variable} h-full`}
+      className={`${fraunces.variable} ${plexSans.variable} ${plexMono.variable} ${wikiTitleFont.variable} h-full`}
     >
       <body className="min-h-full flex flex-col">
+        <a className="skip-link" href="#content">
+          Skip to content
+        </a>
         {initialUser ? <PendingClaimSync key={initialUser.id} /> : null}
         <SiteHeader
           initialUser={initialUser}
           initialIsAdmin={initialIsAdmin}
         />
-        <main className="flex-1">{children}</main>
+        <main id="content" className="flex-1">{children}</main>
         <SiteFooter />
       </body>
     </html>

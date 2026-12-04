@@ -7,7 +7,7 @@ type WikiMeLogoProps = {
 };
 
 /**
- * Clean typographic WikiMe wordmark in Newsreader display serif.
+ * Typographic WikiMe wordmark, set in the display serif.
  */
 export function WikiMeLogo({
   className,

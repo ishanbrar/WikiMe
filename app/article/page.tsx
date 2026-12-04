@@ -134,7 +134,7 @@ function ArticleView() {
     return (
       <div className="p-12 text-center">
         <p>No article loaded.</p>
-        <Link href="/generate" className="text-blue-600 mt-4 inline-block">
+        <Link href="/generate" className="text-accent mt-4 inline-block">
           Create one
         </Link>
       </div>
