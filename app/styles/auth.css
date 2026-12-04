@@ -1,27 +1,83 @@
 /* ——— Auth (Sign up / Log in) ——— */
 .auth-page {
   min-height: calc(100dvh - 8rem);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem 1.25rem max(3rem, env(safe-area-inset-bottom));
+  padding: clamp(1.75rem, 5vw, 4rem) clamp(1.15rem, 3vw, 2rem)
+    max(3rem, env(safe-area-inset-bottom));
   background: var(--wm-bg);
+}
+
+.auth-spread {
+  max-width: 72rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.75rem;
+  align-items: start;
+}
+
+@media (min-width: 880px) {
+  .auth-spread {
+    grid-template-columns: minmax(0, 5fr) minmax(18rem, 6.5fr);
+    gap: 4.5rem;
+    padding-top: 1.75rem;
+    border-top: 3px solid var(--wm-ink);
+  }
+
+  .auth-aside-display {
+    margin: 0;
+    max-width: 12ch;
+    font-family: var(--wm-font-display);
+    font-size: clamp(2.4rem, 4vw, 3.6rem);
+    font-weight: 500;
+    font-variation-settings: "SOFT" 40, "opsz" 120, "WONK" 1;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
+    color: var(--wm-ink);
+  }
+
+  .auth-aside-note {
+    margin: 1rem 0 0;
+    max-width: 28ch;
+    font-size: 1rem;
+    line-height: 1.55;
+    color: var(--wm-ink-secondary);
+  }
+}
+
+.auth-kicker {
+  margin: 0 0 0.85rem;
+  font-family: var(--wm-font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--wm-accent);
+}
+
+.auth-aside-display,
+.auth-aside-note {
+  display: none;
+}
+
+@media (min-width: 880px) {
+  .auth-aside-display,
+  .auth-aside-note {
+    display: block;
+  }
 }
 
 .auth-card {
   width: 100%;
-  max-width: 25rem;
-  background: var(--wm-surface);
-  border: 1px solid var(--wm-border);
-  border-radius: var(--wm-radius-lg);
-  padding: 1.75rem;
-  animation: wm-panel-in 240ms var(--wm-ease-out);
+  max-width: 26rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
 }
 
 .auth-page-back {
-  text-align: center;
-  margin-top: 1.25rem;
+  text-align: left;
+  margin-top: 1.35rem;
   font-size: 0.875rem;
 }
 
@@ -37,9 +93,11 @@
 
 .auth-card-title {
   font-family: var(--wm-font-display);
-  font-size: 1.75rem;
+  font-size: clamp(2rem, 3vw, 2.6rem);
   font-weight: 500;
-  letter-spacing: -0.025em;
+  font-variation-settings: "SOFT" 30, "opsz" 72, "WONK" 1;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
   margin: 0;
   color: var(--wm-ink);
 }
@@ -111,35 +169,38 @@
 }
 
 .auth-method-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25rem;
-  padding: 0.2rem;
-  margin-bottom: 1rem;
-  background: var(--wm-bg-subtle);
-  border: 1px solid var(--wm-border);
-  border-radius: var(--wm-radius-md);
+  display: flex;
+  gap: 1.25rem;
+  padding: 0;
+  margin-bottom: 1.1rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--wm-border-strong);
+  border-radius: 0;
 }
 
 .auth-method-tab {
   border: none;
-  border-radius: var(--wm-radius-sm);
-  padding: 0.45rem 0.5rem;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  margin-bottom: -1px;
+  padding: 0.45rem 0;
   background: transparent;
   color: var(--wm-ink-muted);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
   transition:
-    background-color 140ms var(--wm-ease-out),
-    color 140ms var(--wm-ease-out);
+    color 140ms var(--wm-ease-out),
+    border-color 140ms var(--wm-ease-out);
 }
 
 .auth-method-tab--active {
-  background: var(--wm-surface);
+  background: transparent;
   color: var(--wm-ink);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.06);
+  font-weight: 500;
+  box-shadow: none;
+  border-bottom-color: var(--wm-ink);
 }
 
 .auth-form {
@@ -180,10 +241,14 @@
   padding-right: 4rem;
 }
 
+.auth-input::placeholder {
+  color: #746c62;
+}
+
 .auth-input:focus {
   outline: none;
   border-color: var(--wm-ink);
-  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.08);
+  box-shadow: 0 0 0 1px var(--wm-ink);
 }
 
 .auth-input[aria-invalid="true"] {
@@ -270,7 +335,7 @@
 
 .auth-switch {
   margin: 1.25rem 0 0;
-  text-align: center;
+  text-align: left;
   font-size: 0.875rem;
   color: var(--wm-ink-muted);
 }
@@ -294,9 +359,10 @@
 
 .account-header h1 {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-family: var(--wm-font-display);
+  font-size: clamp(2rem, 3vw, 2.6rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
   color: var(--wm-ink);
 }
 
@@ -343,7 +409,7 @@
   border: 1px solid var(--wm-border);
   background: var(--wm-surface);
   color: var(--wm-ink-secondary);
-  border-radius: 9999px;
+  border-radius: 0;
   padding: 0.4rem 0.85rem;
   font-size: 0.8125rem;
   font-weight: 600;

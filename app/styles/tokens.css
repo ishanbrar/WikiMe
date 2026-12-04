@@ -1,36 +1,38 @@
 :root {
-  /* Archival editorial light-mode palette */
-  --wm-bg: #f8f6f1;
-  --wm-bg-subtle: #f1eee7;
-  --wm-surface: #ffffff;
-  --wm-surface-muted: #efece5;
-  --wm-ink: #171614;
-  --wm-ink-secondary: #44403c;
-  --wm-ink-muted: #78716c;
-  --wm-border: #e3dfd6;
-  --wm-border-strong: #c7c0b3;
+  /* Paper, ink, and a library stamp. Marketing chrome, not the article canvas. */
+  --wm-bg: #f3efe4;
+  --wm-bg-subtle: #e8e2d4;
+  --wm-surface: #fffcf7;
+  --wm-surface-muted: #e6dfd1;
+  --wm-ink: #1a1612;
+  --wm-ink-secondary: #3c3832;
+  --wm-ink-muted: #5c564e;
+  --wm-border: #ddd4c4;
+  --wm-border-strong: #b7ad9c;
 
-  /* Single restrained archival cobalt accent */
-  --wm-accent: #1b4b8a;
-  --wm-accent-hover: #153b6e;
-  --wm-accent-soft: #edf2f8;
-  --wm-success: #166534;
+  /* Oxblood stamp. Used for the one action and for kickers. */
+  --wm-accent: #8c2f2a;
+  --wm-accent-hover: #6f241f;
+  --wm-accent-soft: #f6ebe7;
+  --wm-brass: #c6a37a;
+  --wm-success: #1f5c38;
   --wm-warning: #9a3412;
-  --wm-danger: #b91c1c;
+  --wm-danger: #9f1d1d;
 
-  /* Typography */
-  --wm-font-display: var(--font-display), "Newsreader", Georgia, serif;
-  --wm-font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Typography: soft display serif, reference-desk grotesque, mono for the margin. */
+  --wm-font-display: var(--font-display), Fraunces, "Iowan Old Style", Georgia, serif;
+  --wm-font-sans: var(--font-sans), "IBM Plex Sans", "Helvetica Neue", sans-serif;
+  --wm-font-mono: var(--font-mono), "IBM Plex Mono", ui-monospace, monospace;
 
   /* Motion */
   --wm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --wm-ease-press: cubic-bezier(0.2, 0, 0, 1);
 
-  /* Radii (moderate 6–8px editorial bounds) */
-  --wm-radius-sm: 0.375rem;
-  --wm-radius-md: 0.5rem;
-  --wm-radius-lg: 0.625rem;
-  --wm-radius-xl: 0.75rem;
+  /* Printed corners. The article page keeps its own canvas. */
+  --wm-radius-sm: 0;
+  --wm-radius-md: 0;
+  --wm-radius-lg: 0;
+  --wm-radius-xl: 0;
 
   /* Wikipedia article canvas tokens */
   --wiki-bg: #ffffff;
@@ -47,6 +49,10 @@
 @theme inline {
   --font-sans: var(--wm-font-sans);
   --font-serif: var(--wm-font-display);
+  --font-mono: var(--wm-font-mono);
+  --color-accent: var(--wm-accent);
+  --color-ink: var(--wm-ink);
+  --color-paper: var(--wm-bg);
 }
 
 /* Global baseline & iOS Safari ergonomics */
@@ -122,8 +128,8 @@ a,
 
 .form-input:focus {
   outline: none;
-  border-color: var(--wm-accent);
-  box-shadow: 0 0 0 3px rgba(27, 75, 138, 0.12);
+  border-color: var(--wm-ink);
+  box-shadow: 0 0 0 1px var(--wm-ink);
 }
 
 .btn-primary {
@@ -292,13 +298,31 @@ a,
   align-items: center;
   gap: 0.75rem;
   padding: 1.5rem 1.75rem;
-  background: var(--wm-surface);
-  border: 1px solid var(--wm-border);
-  border-radius: var(--wm-radius-lg);
-  box-shadow: 0 8px 24px rgba(23, 22, 20, 0.12);
+  background: var(--wm-bg);
+  border: 1px solid var(--wm-ink);
+  border-radius: 0;
+  box-shadow: none;
   max-width: 24rem;
   text-align: center;
   animation: wm-panel-in 220ms var(--wm-ease-out);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: 0;
+  z-index: 80;
+  transform: translateY(-120%);
+  background: var(--wm-ink);
+  color: var(--wm-bg);
+  padding: 0.55rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  transform: none;
 }
 
 .loading-overlay-message {

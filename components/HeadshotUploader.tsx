@@ -72,7 +72,7 @@ export function HeadshotUploader({
             />
             <button
               type="button"
-              className="text-sm text-blue-600 mt-6"
+              className="text-sm text-accent mt-6"
               disabled={disabled}
               onClick={() => setPendingSource(image)}
             >

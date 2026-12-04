@@ -11,7 +11,7 @@ export function SiteFooter() {
           <div className="site-footer-col site-footer-brand-col">
             <WikiMeLogo variant="footer" />
             <p className="site-footer-tagline">
-              Turn your profile into a Wikipedia-style biography.
+              Your life, set as a Wikipedia article.
             </p>
           </div>
 

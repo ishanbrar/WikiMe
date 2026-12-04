@@ -115,7 +115,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       ? validatePassword(password, mode)
       : "";
 
-  const title = mode === "login" ? "Welcome back" : "Create your account";
+  const title = mode === "login" ? "Sign in" : "Create an account";
   const subtitle =
     mode === "login"
       ? "Sign in to edit, publish, and manage your WikiMe entries."
@@ -341,7 +341,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
                   mode === "login" ? "current-password" : "new-password"
                 }
                 enterKeyHint="go"
-                placeholder={mode === "signup" ? "At least 6 characters" : "••••••••"}
+                placeholder={mode === "signup" ? "At least 6 characters" : "Your password"}
                 required
                 minLength={6}
                 aria-invalid={Boolean(passwordError)}
